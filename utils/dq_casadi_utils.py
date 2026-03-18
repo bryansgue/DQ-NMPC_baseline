@@ -356,16 +356,116 @@ def dq_error_casadi(dq_desired, dq_actual):
     return H_dual @ dq_actual
 
 
+def left_jacobian_SO3(phi):
+    """Left Jacobian of SO(3) for rotation vector φ.
+
+    J_l(φ) = I₃ + (1 − cos‖φ‖)/‖φ‖² · [φ]×
+                 + (‖φ‖ − sin‖φ‖)/‖φ‖³ · [φ]×²
+
+    Parameters
+    ----------
+    phi : MX (3,)  – rotation vector.
+
+    Returns
+    -------
+    J_l : MX (3,3)
+    """
+    norm_phi = norm_2(phi)
+    eps = 1e-8
+
+    # Skew-symmetric matrix [φ]×
+    phi_x = vertcat(
+        horzcat(MX(0),  -phi[2],  phi[1]),
+        horzcat(phi[2],  MX(0),  -phi[0]),
+        horzcat(-phi[1], phi[0],  MX(0)),
+    )
+    phi_x2 = phi_x @ phi_x
+
+    I3 = DM.eye(3)
+    c = (1 - ca.cos(norm_phi)) / (norm_phi**2 + eps)
+    d = (norm_phi - ca.sin(norm_phi)) / (norm_phi**3 + eps)
+    J_l = I3 + c * phi_x + d * phi_x2
+
+    # Small-angle approximation: J_l ≈ I + 0.5·[φ]×
+    J_l_approx = I3 + 0.5 * phi_x
+    small = if_else(norm_phi < eps, 1, 0)
+    J_l = if_else(small, J_l_approx, J_l)
+
+    return J_l
+
+
+def left_jacobian_SO3_inv(phi):
+    """Analytical inverse of the left Jacobian of SO(3).
+
+    J_l(φ)⁻¹ = (θ/2)·cot(θ/2)·I₃
+              − (θ/2)·[n̂]×
+              + (1 − (θ/2)·cot(θ/2))·n̂·n̂ᵀ
+
+    where θ = ‖φ‖ and n̂ = φ/θ is the unit rotation axis.
+
+    This closed-form (Solà 2018) avoids the heavier expression graph
+    that ca.inv would introduce, yielding cleaner AD and faster
+    code generation inside acados.
+
+    For θ < 1e-7 the expression reduces to J_l⁻¹ ≈ I₃ − 0.5·[φ]×.
+
+    Parameters
+    ----------
+    phi : MX (3,)  – rotation vector.
+
+    Returns
+    -------
+    J_l_inv : MX (3,3)
+    """
+    theta = norm_2(phi)
+    eps = 1e-7
+
+    I3 = DM.eye(3)
+
+    # Skew-symmetric matrix [φ]×
+    phi_x = vertcat(
+        horzcat(MX(0),  -phi[2],  phi[1]),
+        horzcat(phi[2],  MX(0),  -phi[0]),
+        horzcat(-phi[1], phi[0],  MX(0)),
+    )
+
+    # Unit axis  n̂ = φ / θ  (safe division)
+    n_hat = phi / (theta + 1e-14)
+
+    # n̂ · n̂ᵀ  (3×3 outer product)
+    n_hat_col = ca.reshape(n_hat, 3, 1)
+    nnT = n_hat_col @ n_hat_col.T
+
+    # Skew of n̂  (= [φ]× / θ)
+    n_hat_x = phi_x / (theta + 1e-14)
+
+    # half_theta · cot(half_theta)  =  (θ/2) · cos(θ/2) / sin(θ/2)
+    half_theta = 0.5 * theta
+    alpha = half_theta * ca.cos(half_theta) / (ca.sin(half_theta) + 1e-14)
+
+    # J_l⁻¹ = α·I₃  −  (θ/2)·[n̂]×  +  (1 − α)·n̂·n̂ᵀ
+    J_l_inv = alpha * I3 - half_theta * n_hat_x + (1 - alpha) * nnT
+
+    # Small-angle approximation: J_l⁻¹ ≈ I₃ − 0.5·[φ]×
+    J_l_inv_approx = I3 - 0.5 * phi_x
+    J_l_inv = if_else(theta < eps, J_l_inv_approx, J_l_inv)
+
+    return J_l_inv
+
+
 def ln_dual_casadi(dq_error):
     """Logarithmic map of a unit dual quaternion error → ℝ⁶.
 
     log(Q_err) = [φ; ρ] ∈ se(3)
 
     where:
-      φ = 2·atan2(‖q_v‖, q_w) · q_v / ‖q_v‖   (rotation vector, ℝ³)
-      ρ = (1/2) · t_err                           (translation error, ℝ³)
+      φ = 2·atan2(‖q_v‖, q_w) · q_v / ‖q_v‖     (rotation vector, ℝ³)
+      ρ = J_l(φ)⁻¹ · t_err                         (translational error, ℝ³)
 
-    The translation is extracted as  t = 2 · Qd_err ⊗ Qr_err*.
+    The raw translation is extracted as  t = 2 · Qd_err ⊗ Qr_err*,
+    which gives R_d^T (p − p_d) directly. This is then corrected by
+    the inverse left Jacobian of SO(3) to properly account for the
+    rotation-translation coupling in se(3).
 
     Parameters
     ----------
@@ -394,13 +494,13 @@ def ln_dual_casadi(dq_error):
     )
 
     # ── Translational part (ρ) ──
-    # t_err = 2 · Qd_err ⊗ Qr_err*
+    # Raw translation: t_err = 2 · Qd_err ⊗ Qr_err*  →  R_d^T (p − p_d)
     t_err = 2.0 * quat_product_casadi(q_dual, q_real_c)
-    rho = vertcat(
-        0.5 * t_err[1],
-        0.5 * t_err[2],
-        0.5 * t_err[3],
-    )
+    t_vec = vertcat(t_err[1], t_err[2], t_err[3])
+
+    # Apply J_l(φ)⁻¹ correction:  ρ = J_l(φ)⁻¹ · t_vec
+    J_l_inv = left_jacobian_SO3_inv(phi)
+    rho = J_l_inv @ t_vec
 
     return vertcat(phi, rho)
 

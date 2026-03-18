@@ -1,18 +1,15 @@
-# NMPC & DQ-NMPC Baseline for Quadrotor UAV
+# DQ-NMPC Baseline for Quadrotor UAV
 
 [![Python](https://img.shields.io/badge/Python-3.10-green.svg)](https://www.python.org/)
 [![acados](https://img.shields.io/badge/acados-v0.4.2-orange.svg)](https://docs.acados.org/)
 [![CasADi](https://img.shields.io/badge/CasADi-3.6.7-red.svg)](https://web.casadi.org/)
 [![ROS 2](https://img.shields.io/badge/ROS2-Humble-blue.svg)](https://docs.ros.org/en/humble/)
 
-Two baseline controllers for 6-DOF quadrotor trajectory tracking using **acados** + **CasADi**:
+Dual-quaternion Nonlinear Model Predictive Controller (DQ-NMPC) for 6-DOF quadrotor trajectory tracking using **acados** + **CasADi**.
 
-| Controller | State | Representation | File |
-|---|---|---|---|
-| **NMPC** | ℝ¹³ `[p, v, q, ω]` | Unit quaternion | `NMPC_baseline.py` |
-| **DQ-NMPC** | ℝ¹⁴ `[dq, twist]` | Dual quaternion (SE(3)) | `DQ_NMPC_baseline.py` |
-
-Both run at **100 Hz** with SQP-RTI on a 0.5 s prediction horizon.
+- **State** `x ∈ ℝ¹⁴` = `[dq(8), twist(6)]` — full SE(3) pose as unit dual quaternion
+- **Cost** — unified logarithmic error on se(3) with left Jacobian correction
+- **100 Hz** real-time SQP-RTI on a 0.5 s prediction horizon
 
 ---
 
@@ -65,20 +62,14 @@ cd NMPC_baseline
 ## Project structure
 
 ```
-NMPC_baseline.py            ← Quaternion-based NMPC (13-state)
-DQ_NMPC_baseline.py         ← Dual-quaternion NMPC  (14-state)
-T_UAV_CBF_baseline.py       ← NMPC + Control Barrier Function
+DQ_NMPC_baseline.py         ← Main simulation loop (14-state DQ-NMPC)
 models/
-  quadrotor_model.py        ← Quaternion dynamics (AcadosModel)
-  dq_quadrotor_model.py     ← Dual-quaternion dynamics (AcadosModel)
+  dq_quadrotor_model.py     ← Dual-quaternion dynamics (AcadosModel, 14 states)
 ocp/
-  nmpc_controller.py        ← OCP formulation (quaternion)
-  dq_nmpc_controller.py     ← OCP formulation (dual quaternion)
+  dq_nmpc_controller.py     ← OCP formulation (se(3) log cost + acados solver)
 utils/
-  casadi_utils.py           ← CasADi helpers (quat)
-  dq_casadi_utils.py        ← CasADi helpers (dual quat)
-  numpy_utils.py            ← NumPy helpers
-  dq_numpy_utils.py         ← NumPy helpers (dual quat)
+  dq_casadi_utils.py        ← CasADi symbolic DQ ops, log map, left Jacobian
+  dq_numpy_utils.py         ← NumPy DQ helpers (RK4, conversions)
   graficas.py               ← Plotting utilities
 c_generated_code/           ← Auto-generated C solver (acados)
 ```
@@ -88,10 +79,6 @@ c_generated_code/           ← Auto-generated C solver (acados)
 ## Quick start
 
 ```bash
-# Quaternion NMPC
-python3 NMPC_baseline.py
-
-# Dual-quaternion NMPC
 python3 DQ_NMPC_baseline.py
 ```
 
@@ -119,12 +106,6 @@ Generated figures are saved as `1_dq_pose.png`, `2_dq_control_actions.png`, etc.
 
 ## Controller overview
 
-### NMPC (quaternion)
-
-- **State** `x ∈ ℝ¹³` = `[p(3), v(3), q(4), ω(3)]`
-- **Cost** = position error + SO(3) log-map error + control effort
-- **Weights** Q = diag(25,25,30), K = diag(12,12,12), R = diag(1,800,800,800)
-
 ### DQ-NMPC (dual quaternion)
 
 - **State** `x ∈ ℝ¹⁴` = `[dq(8), twist(6)]` where `dq ∈ SE(3)`
@@ -142,7 +123,7 @@ Generated figures are saved as `1_dq_pose.png`, `2_dq_control_actions.png`, etc.
 | J_zz | 0.00159687 | kg·m² |
 | g | 9.81 | m/s² |
 
-### Solver settings (both controllers)
+### Solver settings
 
 | Setting | Value |
 |---|---|
@@ -161,11 +142,8 @@ Generated figures are saved as `1_dq_pose.png`, `2_dq_control_actions.png`, etc.
 
 **Regenerate C code:**
 ```bash
-rm -rf c_generated_code/ acados_ocp_*.json __pycache__/
-python3 NMPC_baseline.py   # or DQ_NMPC_baseline.py
+rm -rf c_generated_code/ acados_ocp_*.json
+python3 DQ_NMPC_baseline.py
 ```
 
 **CasADi version mismatch** → `pip install casadi==3.6.7 --force-reinstall`
-
-
-# DQ-NMPC_baseline

@@ -31,8 +31,10 @@ extern "C" {
 /* Add prefix to internal symbols */
 #define casadi_c0 CASADI_PREFIX(c0)
 #define casadi_c1 CASADI_PREFIX(c1)
+#define casadi_c2 CASADI_PREFIX(c2)
 #define casadi_clear CASADI_PREFIX(clear)
 #define casadi_copy CASADI_PREFIX(copy)
+#define casadi_densify CASADI_PREFIX(densify)
 #define casadi_dot CASADI_PREFIX(dot)
 #define casadi_f0 CASADI_PREFIX(f0)
 #define casadi_fill CASADI_PREFIX(fill)
@@ -64,12 +66,16 @@ extern "C" {
 #define casadi_s3 CASADI_PREFIX(s3)
 #define casadi_s30 CASADI_PREFIX(s30)
 #define casadi_s31 CASADI_PREFIX(s31)
+#define casadi_s32 CASADI_PREFIX(s32)
+#define casadi_s33 CASADI_PREFIX(s33)
+#define casadi_s34 CASADI_PREFIX(s34)
 #define casadi_s4 CASADI_PREFIX(s4)
 #define casadi_s5 CASADI_PREFIX(s5)
 #define casadi_s6 CASADI_PREFIX(s6)
 #define casadi_s7 CASADI_PREFIX(s7)
 #define casadi_s8 CASADI_PREFIX(s8)
 #define casadi_s9 CASADI_PREFIX(s9)
+#define casadi_sparsify CASADI_PREFIX(sparsify)
 #define casadi_sq CASADI_PREFIX(sq)
 #define casadi_trans CASADI_PREFIX(trans)
 #define casadi_zeros CASADI_PREFIX(zeros)
@@ -123,6 +129,54 @@ casadi_real casadi_dot(casadi_int n, const casadi_real* x, const casadi_real* y)
 
 casadi_real casadi_norm_2(casadi_int n, const casadi_real* x) {
   return sqrt(casadi_dot(n, x, x));
+}
+
+#define CASADI_CAST(x,y) ((x) y)
+
+void casadi_densify(const casadi_real* x, const casadi_int* sp_x, casadi_real* y, casadi_int tr) {
+  casadi_int nrow_x, ncol_x, i, el;
+  const casadi_int *colind_x, *row_x;
+  if (!y) return;
+  nrow_x = sp_x[0]; ncol_x = sp_x[1];
+  colind_x = sp_x+2; row_x = sp_x+ncol_x+3;
+  casadi_clear(y, nrow_x*ncol_x);
+  if (!x) return;
+  if (tr) {
+    for (i=0; i<ncol_x; ++i) {
+      for (el=colind_x[i]; el!=colind_x[i+1]; ++el) {
+        y[i + row_x[el]*ncol_x] = CASADI_CAST(casadi_real, *x++);
+      }
+    }
+  } else {
+    for (i=0; i<ncol_x; ++i) {
+      for (el=colind_x[i]; el!=colind_x[i+1]; ++el) {
+        y[row_x[el]] = CASADI_CAST(casadi_real, *x++);
+      }
+      y += nrow_x;
+    }
+  }
+}
+
+void casadi_sparsify(const casadi_real* x, casadi_real* y, const casadi_int* sp_y, casadi_int tr) {
+  casadi_int nrow_y, ncol_y, i, el;
+  const casadi_int *colind_y, *row_y;
+  nrow_y = sp_y[0];
+  ncol_y = sp_y[1];
+  colind_y = sp_y+2; row_y = sp_y+ncol_y+3;
+  if (tr) {
+    for (i=0; i<ncol_y; ++i) {
+      for (el=colind_y[i]; el!=colind_y[i+1]; ++el) {
+        *y++ = CASADI_CAST(casadi_real, x[i + row_y[el]*ncol_y]);
+      }
+    }
+  } else {
+    for (i=0; i<ncol_y; ++i) {
+      for (el=colind_y[i]; el!=colind_y[i+1]; ++el) {
+        *y++ = CASADI_CAST(casadi_real, x[row_y[el]]);
+      }
+      x += nrow_y;
+    }
+  }
 }
 
 casadi_real casadi_sq(casadi_real x) { return x*x;}
@@ -185,19 +239,23 @@ void casadi_trans(const casadi_real* x, const casadi_int* sp_x, casadi_real* y,
   }
 }
 
-static const casadi_int casadi_s0[11] = 
+static const casadi_int casadi_s0[3] = {0, 0, 0};
+static const casadi_int casadi_s1[9] = 
+  {3, 3, 0, 1, 2, 3, 0, 1,
+  2};
+static const casadi_int casadi_s2[11] = 
   {1, 4, 0, 1, 2, 3, 4, 0,
   0, 0, 0};
-static const casadi_int casadi_s1[23] = 
+static const casadi_int casadi_s3[23] = 
   {4, 4, 0, 4, 8, 12, 16, 0,
   1, 2, 3, 0, 1, 2, 3, 0,
   1, 2, 3, 0, 1, 2, 3};
-static const casadi_int casadi_s2[8] = {1, 4, 0, 1, 1, 1, 1, 0};
-static const casadi_int casadi_s3[12] = 
+static const casadi_int casadi_s4[8] = {1, 4, 0, 1, 1, 1, 1, 0};
+static const casadi_int casadi_s5[12] = 
   {8, 1, 0, 8, 0, 1, 2, 3,
   4, 5, 6, 7};
-static const casadi_int casadi_s4[5] = {8, 1, 0, 1, 0};
-static const casadi_int casadi_s5[75] = 
+static const casadi_int casadi_s6[5] = {8, 1, 0, 1, 0};
+static const casadi_int casadi_s7[75] = 
   {8, 8, 0, 8, 16, 24, 32, 40,
   48, 56, 64, 0, 1, 2, 3, 4,
   5, 6, 7, 0, 1, 2, 3, 4,
@@ -208,41 +266,44 @@ static const casadi_int casadi_s5[75] =
   5, 6, 7, 0, 1, 2, 3, 4,
   5, 6, 7, 0, 1, 2, 3, 4,
   5, 6, 7};
-static const casadi_int casadi_s6[12] = 
+static const casadi_int casadi_s8[12] = 
+  {3, 3, 0, 2, 4, 6, 1, 2,
+  0, 2, 0, 1};
+static const casadi_int casadi_s9[12] = 
   {0, 1, 2, 3, 16, 17, 18, 19,
   20, 21, 22, 23};
-static const casadi_int casadi_s7[12] = 
+static const casadi_int casadi_s10[12] = 
   {0, 4, 8, 12, 16, 24, 32, 40,
   48, 56, 64, 72};
-static const casadi_int casadi_s8[8] = {1, 4, 0, 0, 1, 1, 1, 0};
-static const casadi_int casadi_s9[5] = {8, 1, 0, 1, 1};
-static const casadi_int casadi_s10[12] = 
+static const casadi_int casadi_s11[8] = {1, 4, 0, 0, 1, 1, 1, 0};
+static const casadi_int casadi_s12[5] = {8, 1, 0, 1, 1};
+static const casadi_int casadi_s13[12] = 
   {4, 5, 6, 7, 24, 25, 26, 27,
   28, 29, 30, 31};
-static const casadi_int casadi_s11[12] = 
+static const casadi_int casadi_s14[12] = 
   {1, 5, 9, 13, 17, 25, 33, 41,
   49, 57, 65, 73};
-static const casadi_int casadi_s12[8] = {1, 4, 0, 0, 0, 1, 1, 0};
-static const casadi_int casadi_s13[5] = {8, 1, 0, 1, 2};
-static const casadi_int casadi_s14[12] = 
+static const casadi_int casadi_s15[8] = {1, 4, 0, 0, 0, 1, 1, 0};
+static const casadi_int casadi_s16[5] = {8, 1, 0, 1, 2};
+static const casadi_int casadi_s17[12] = 
   {8, 9, 10, 11, 32, 33, 34, 35,
   36, 37, 38, 39};
-static const casadi_int casadi_s15[12] = 
+static const casadi_int casadi_s18[12] = 
   {2, 6, 10, 14, 18, 26, 34, 42,
   50, 58, 66, 74};
-static const casadi_int casadi_s16[8] = {1, 4, 0, 0, 0, 0, 1, 0};
-static const casadi_int casadi_s17[5] = {8, 1, 0, 1, 3};
-static const casadi_int casadi_s18[12] = 
+static const casadi_int casadi_s19[8] = {1, 4, 0, 0, 0, 0, 1, 0};
+static const casadi_int casadi_s20[5] = {8, 1, 0, 1, 3};
+static const casadi_int casadi_s21[12] = 
   {12, 13, 14, 15, 40, 41, 42, 43,
   44, 45, 46, 47};
-static const casadi_int casadi_s19[12] = 
+static const casadi_int casadi_s22[12] = 
   {3, 7, 11, 15, 19, 27, 35, 43,
   51, 59, 67, 75};
-static const casadi_int casadi_s20[5] = {8, 1, 0, 1, 4};
-static const casadi_int casadi_s21[5] = {8, 1, 0, 1, 5};
-static const casadi_int casadi_s22[5] = {8, 1, 0, 1, 6};
-static const casadi_int casadi_s23[5] = {8, 1, 0, 1, 7};
-static const casadi_int casadi_s24[101] = 
+static const casadi_int casadi_s23[5] = {8, 1, 0, 1, 4};
+static const casadi_int casadi_s24[5] = {8, 1, 0, 1, 5};
+static const casadi_int casadi_s25[5] = {8, 1, 0, 1, 6};
+static const casadi_int casadi_s26[5] = {8, 1, 0, 1, 7};
+static const casadi_int casadi_s27[101] = 
   {18, 18, 0, 4, 8, 12, 16, 24,
   32, 40, 48, 56, 64, 72, 80, 80,
   80, 80, 80, 80, 80, 0, 1, 2,
@@ -256,21 +317,24 @@ static const casadi_int casadi_s24[101] =
   7, 8, 9, 10, 11, 4, 5, 6,
   7, 8, 9, 10, 11, 4, 5, 6,
   7, 8, 9, 10, 11};
-static const casadi_int casadi_s25[3] = {14, 1, 1};
-static const casadi_int casadi_s26[3] = {4, 1, 1};
-static const casadi_int casadi_s27[3] = {0, 1, 1};
-static const casadi_int casadi_s28[3] = {18, 1, 1};
-static const casadi_int casadi_s29[3] = {1, 1, 1};
-static const casadi_int casadi_s30[3] = {0, 0, 1};
-static const casadi_int casadi_s31[3] = {0, 18, 1};
+static const casadi_int casadi_s28[3] = {14, 1, 1};
+static const casadi_int casadi_s29[3] = {4, 1, 1};
+static const casadi_int casadi_s30[3] = {0, 1, 1};
+static const casadi_int casadi_s31[3] = {18, 1, 1};
+static const casadi_int casadi_s32[3] = {1, 1, 1};
+static const casadi_int casadi_s33[3] = {0, 0, 1};
+static const casadi_int casadi_s34[3] = {0, 18, 1};
 
-static const casadi_real casadi_c0[36] = 
+static const casadi_real casadi_c0[9] = 
+  {1., 0., 0., 0., 1., 0., 0., 0.,
+  1.};
+static const casadi_real casadi_c1[36] = 
   {12., 0., 0., 0., 0., 0., 0., 12.,
   0., 0., 0., 0., 0., 0., 12., 0.,
   0., 0., 0., 0., 0., 25., 0., 0.,
   0., 0., 0., 0., 25., 0., 0., 0.,
   0., 0., 0., 30.};
-static const casadi_real casadi_c1[16] = 
+static const casadi_real casadi_c2[16] = 
   {1.0000000000000001e-01, 0., 0., 0., 0., 500., 0., 0.,
   0., 0., 500., 0., 0., 0., 0., 500.};
 
@@ -279,5072 +343,8136 @@ static const casadi_real casadi_zeros[8] = {0., 0., 0., 0., 0., 0., 0., 0.};
 /* DQ_Drone_cost_ext_cost_0_fun_jac_hess:(i0[14],i1[4],i2[0],i3[18])->(o0,o1[18],o2[18x18,80nz],o3[],o4[0x18]) */
 static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem) {
   casadi_int i, j, k;
-  casadi_real *rr, w00, *w01=w+9, w02, *w03=w+16, *w04=w+19, *w05=w+27, w06, w07, w08, w09, *w10=w+39;
-  casadi_real w11, w12, *w13=w+45, *w14=w+49, *w15=w+53, *w16=w+57, *w17=w+73, *w18=w+89, *w19=w+121, *w20=w+153, *w21=w+169, *w22=w+185;
-  casadi_real *w23=w+217, *w24=w+281, w25, w26, w27, w28, w29, w30, w31, w32, *w33=w+353, *w34=w+367;
-  casadi_real *w35=w+375, w36, w37, w38, w39, *w40=w+382, *w41=w+386, *w42=w+392, *w44=w+434, *w45=w+440, *w46=w+444, *w47=w+460;
-  casadi_real *w48=w+496, *w49=w+512, *w50=w+528, *w51=w+532, *w52=w+536, w53, w54, w55, w56, *w57=w+544, w58, w59;
-  casadi_real w60, w61, w62, w63, w64, w65, w66, w67, w68, w69, w70, *w71=w+571;
-  casadi_real w73, w74, w75, w76, w77, w78, *w79=w+657, *w80=w+661, w81, w82, w83, w84;
-  casadi_real w85, w86, *w87=w+683, w88, w89, *w90=w+688, *w91=w+706, *w92=w+718, w93, w94, w95, *w96=w+723;
+  casadi_real *rr, w000, *w001=w+9, w002, *w003=w+16, *w004=w+19, *w005=w+27, w006, w007, w008, w009, *w010=w+39;
+  casadi_real w011, w012, *w013=w+45, *w014=w+49, *w015=w+53, *w016=w+57, *w017=w+73, *w018=w+89, *w019=w+121, *w020=w+153, *w021=w+169, *w022=w+185;
+  casadi_real *w023=w+217, *w024=w+281, w025, w026, w027, w028, w029, w030, w031, w032, *w033=w+353, *w034=w+367;
+  casadi_real *w035=w+375, *w036=w+378, *w037=w+381, *w038=w+390, *w039=w+393, *w040=w+396, *w041=w+399, *w042=w+408, w043, w044, w045, w046;
+  casadi_real w047, w048, *w049=w+423, w050, *w051=w+433, *w052=w+442, w053, w054, w055, w056, w057, w058;
+  casadi_real w059, *w060=w+458, *w061=w+462, *w062=w+465, *w063=w+471, *w065=w+513, *w066=w+519, *w067=w+523, *w068=w+539, *w069=w+575, *w070=w+578, *w071=w+594;
+  casadi_real *w072=w+610, *w073=w+614, *w074=w+618, *w075=w+622, *w076=w+631, *w077=w+640, *w078=w+649, *w079=w+658, *w080=w+661, *w081=w+664, *w082=w+667, *w083=w+670;
+  casadi_real *w084=w+673, *w085=w+676, *w086=w+685, *w087=w+694, *w088=w+703, w089, w090, w091, w092, w093, w094, w095;
+  casadi_real w096, w097, *w098=w+715, w099, w100, w101, w102, w103, w104, w105, w106, w107;
+  casadi_real w108, w109, w110, w111, *w112=w+742, w114, w115, w116, w117, w118, w119, *w120=w+828;
+  casadi_real *w121=w+832, *w122=w+848, *w123=w+851, *w124=w+853, *w125=w+855, *w126=w+857, *w127=w+866, *w128=w+869, *w129=w+872, *w130=w+881, *w131=w+890, *w132=w+899;
+  casadi_real *w133=w+908, *w134=w+911, *w135=w+920, w136, *w137=w+924, w138, w139, w140, w141, w142, w143, w144;
+  casadi_real w145, w146, w147, *w148=w+937, *w149=w+955, w150, w151, *w152=w+969, w153, *w154=w+979, w155, w156;
+  casadi_real w157, w158, w159, w160, w161, *w162=w+989;
   const casadi_int *cii;
-  const casadi_real *cr, *cs, *ct, *wr05, *wr20, *wr43;
+  const casadi_real *cr, *cs, *ct, *wr005, *wr020, *wr037, *wr064;
   /* #0: @0 = 0 */
-  w00 = 0.;
+  w000 = 0.;
   /* #1: @1 = zeros(1x6) */
-  casadi_clear(w01, 6);
+  casadi_clear(w001, 6);
   /* #2: @2 = 0.5 */
-  w02 = 5.0000000000000000e-01;
+  w002 = 5.0000000000000000e-01;
   /* #3: @3 = all_1e-10(3x1) */
-  casadi_fill(w03, 3, 1.0000000000000000e-10);
+  casadi_fill(w003, 3, 1.0000000000000000e-10);
   /* #4: @4 = zeros(8x1) */
-  casadi_clear(w04, 8);
+  casadi_clear(w004, 8);
   /* #5: @5 = input[3][0] */
-  wr05 = arg[3] ? arg[3] : casadi_zeros;
+  wr005 = arg[3] ? arg[3] : casadi_zeros;
   /* #6: @6 = @5[0] */
-  w06 = wr05[0];
+  w006 = wr005[0];
   /* #7: @7 = @5[1] */
-  w07 = wr05[1];
+  w007 = wr005[1];
   /* #8: @8 = @5[2] */
-  w08 = wr05[2];
+  w008 = wr005[2];
   /* #9: @9 = @5[3] */
-  w09 = wr05[3];
+  w009 = wr005[3];
   /* #10: @10 = horzcat(@6, @7, @8, @9) */
-  rr=w10;
-  *rr++ = w06;
-  *rr++ = w07;
-  *rr++ = w08;
-  *rr++ = w09;
+  rr=w010;
+  *rr++ = w006;
+  *rr++ = w007;
+  *rr++ = w008;
+  *rr++ = w009;
   /* #11: @10 = @10' */
   /* #12: @11 = (-@7) */
-  w11 = (- w07 );
+  w011 = (- w007 );
   /* #13: @12 = (-@8) */
-  w12 = (- w08 );
+  w012 = (- w008 );
   /* #14: @13 = horzcat(@11, @6, @9, @12) */
-  rr=w13;
-  *rr++ = w11;
-  *rr++ = w06;
-  *rr++ = w09;
-  *rr++ = w12;
+  rr=w013;
+  *rr++ = w011;
+  *rr++ = w006;
+  *rr++ = w009;
+  *rr++ = w012;
   /* #15: @13 = @13' */
   /* #16: @9 = (-@9) */
-  w09 = (- w09 );
+  w009 = (- w009 );
   /* #17: @14 = horzcat(@12, @9, @6, @7) */
-  rr=w14;
-  *rr++ = w12;
-  *rr++ = w09;
-  *rr++ = w06;
-  *rr++ = w07;
+  rr=w014;
+  *rr++ = w012;
+  *rr++ = w009;
+  *rr++ = w006;
+  *rr++ = w007;
   /* #18: @14 = @14' */
   /* #19: @15 = horzcat(@9, @8, @11, @6) */
-  rr=w15;
-  *rr++ = w09;
-  *rr++ = w08;
-  *rr++ = w11;
-  *rr++ = w06;
+  rr=w015;
+  *rr++ = w009;
+  *rr++ = w008;
+  *rr++ = w011;
+  *rr++ = w006;
   /* #20: @15 = @15' */
   /* #21: @16 = horzcat(@10, @13, @14, @15) */
-  rr=w16;
-  for (i=0, cs=w10; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w13; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w14; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w15; i<4; ++i) *rr++ = *cs++;
+  rr=w016;
+  for (i=0, cs=w010; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w013; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w014; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w015; i<4; ++i) *rr++ = *cs++;
   /* #22: @17 = @16' */
-  for (i=0, rr=w17, cs=w16; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  for (i=0, rr=w017, cs=w016; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
   /* #23: @16 = zeros(4x4) */
-  casadi_clear(w16, 16);
+  casadi_clear(w016, 16);
   /* #24: @18 = horzcat(@17, @16) */
-  rr=w18;
-  for (i=0, cs=w17; i<16; ++i) *rr++ = *cs++;
-  for (i=0, cs=w16; i<16; ++i) *rr++ = *cs++;
+  rr=w018;
+  for (i=0, cs=w017; i<16; ++i) *rr++ = *cs++;
+  for (i=0, cs=w016; i<16; ++i) *rr++ = *cs++;
   /* #25: @19 = @18' */
-  for (i=0, rr=w19, cs=w18; i<8; ++i) for (j=0; j<4; ++j) rr[i+j*8] = *cs++;
+  for (i=0, rr=w019, cs=w018; i<8; ++i) for (j=0; j<4; ++j) rr[i+j*8] = *cs++;
   /* #26: @9 = @5[4] */
-  w09 = wr05[4];
+  w009 = wr005[4];
   /* #27: @8 = @5[5] */
-  w08 = wr05[5];
+  w008 = wr005[5];
   /* #28: @11 = @5[6] */
-  w11 = wr05[6];
+  w011 = wr005[6];
   /* #29: @6 = @5[7] */
-  w06 = wr05[7];
+  w006 = wr005[7];
   /* #30: @10 = horzcat(@9, @8, @11, @6) */
-  rr=w10;
-  *rr++ = w09;
-  *rr++ = w08;
-  *rr++ = w11;
-  *rr++ = w06;
+  rr=w010;
+  *rr++ = w009;
+  *rr++ = w008;
+  *rr++ = w011;
+  *rr++ = w006;
   /* #31: @10 = @10' */
   /* #32: @12 = (-@8) */
-  w12 = (- w08 );
+  w012 = (- w008 );
   /* #33: @7 = (-@11) */
-  w07 = (- w11 );
+  w007 = (- w011 );
   /* #34: @13 = horzcat(@12, @9, @6, @7) */
-  rr=w13;
-  *rr++ = w12;
-  *rr++ = w09;
-  *rr++ = w06;
-  *rr++ = w07;
+  rr=w013;
+  *rr++ = w012;
+  *rr++ = w009;
+  *rr++ = w006;
+  *rr++ = w007;
   /* #35: @13 = @13' */
   /* #36: @6 = (-@6) */
-  w06 = (- w06 );
+  w006 = (- w006 );
   /* #37: @14 = horzcat(@7, @6, @9, @8) */
-  rr=w14;
-  *rr++ = w07;
-  *rr++ = w06;
-  *rr++ = w09;
-  *rr++ = w08;
+  rr=w014;
+  *rr++ = w007;
+  *rr++ = w006;
+  *rr++ = w009;
+  *rr++ = w008;
   /* #38: @14 = @14' */
   /* #39: @15 = horzcat(@6, @11, @12, @9) */
-  rr=w15;
-  *rr++ = w06;
-  *rr++ = w11;
-  *rr++ = w12;
-  *rr++ = w09;
+  rr=w015;
+  *rr++ = w006;
+  *rr++ = w011;
+  *rr++ = w012;
+  *rr++ = w009;
   /* #40: @15 = @15' */
   /* #41: @20 = horzcat(@10, @13, @14, @15) */
-  rr=w20;
-  for (i=0, cs=w10; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w13; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w14; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w15; i<4; ++i) *rr++ = *cs++;
+  rr=w020;
+  for (i=0, cs=w010; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w013; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w014; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w015; i<4; ++i) *rr++ = *cs++;
   /* #42: @21 = @20' */
-  for (i=0, rr=w21, cs=w20; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  for (i=0, rr=w021, cs=w020; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
   /* #43: @18 = horzcat(@21, @17) */
-  rr=w18;
-  for (i=0, cs=w21; i<16; ++i) *rr++ = *cs++;
-  for (i=0, cs=w17; i<16; ++i) *rr++ = *cs++;
+  rr=w018;
+  for (i=0, cs=w021; i<16; ++i) *rr++ = *cs++;
+  for (i=0, cs=w017; i<16; ++i) *rr++ = *cs++;
   /* #44: @22 = @18' */
-  for (i=0, rr=w22, cs=w18; i<8; ++i) for (j=0; j<4; ++j) rr[i+j*8] = *cs++;
+  for (i=0, rr=w022, cs=w018; i<8; ++i) for (j=0; j<4; ++j) rr[i+j*8] = *cs++;
   /* #45: @23 = horzcat(@19, @22) */
-  rr=w23;
-  for (i=0, cs=w19; i<32; ++i) *rr++ = *cs++;
-  for (i=0, cs=w22; i<32; ++i) *rr++ = *cs++;
+  rr=w023;
+  for (i=0, cs=w019; i<32; ++i) *rr++ = *cs++;
+  for (i=0, cs=w022; i<32; ++i) *rr++ = *cs++;
   /* #46: @24 = @23' */
-  for (i=0, rr=w24, cs=w23; i<8; ++i) for (j=0; j<8; ++j) rr[i+j*8] = *cs++;
+  for (i=0, rr=w024, cs=w023; i<8; ++i) for (j=0; j<8; ++j) rr[i+j*8] = *cs++;
   /* #47: @6 = input[0][0] */
-  w06 = arg[0] ? arg[0][0] : 0;
+  w006 = arg[0] ? arg[0][0] : 0;
   /* #48: @11 = input[0][1] */
-  w11 = arg[0] ? arg[0][1] : 0;
+  w011 = arg[0] ? arg[0][1] : 0;
   /* #49: @12 = input[0][2] */
-  w12 = arg[0] ? arg[0][2] : 0;
+  w012 = arg[0] ? arg[0][2] : 0;
   /* #50: @9 = input[0][3] */
-  w09 = arg[0] ? arg[0][3] : 0;
+  w009 = arg[0] ? arg[0][3] : 0;
   /* #51: @7 = input[0][4] */
-  w07 = arg[0] ? arg[0][4] : 0;
+  w007 = arg[0] ? arg[0][4] : 0;
   /* #52: @8 = input[0][5] */
-  w08 = arg[0] ? arg[0][5] : 0;
+  w008 = arg[0] ? arg[0][5] : 0;
   /* #53: @25 = input[0][6] */
-  w25 = arg[0] ? arg[0][6] : 0;
+  w025 = arg[0] ? arg[0][6] : 0;
   /* #54: @26 = input[0][7] */
-  w26 = arg[0] ? arg[0][7] : 0;
+  w026 = arg[0] ? arg[0][7] : 0;
   /* #55: @27 = input[0][8] */
-  w27 = arg[0] ? arg[0][8] : 0;
+  w027 = arg[0] ? arg[0][8] : 0;
   /* #56: @28 = input[0][9] */
-  w28 = arg[0] ? arg[0][9] : 0;
+  w028 = arg[0] ? arg[0][9] : 0;
   /* #57: @29 = input[0][10] */
-  w29 = arg[0] ? arg[0][10] : 0;
+  w029 = arg[0] ? arg[0][10] : 0;
   /* #58: @30 = input[0][11] */
-  w30 = arg[0] ? arg[0][11] : 0;
+  w030 = arg[0] ? arg[0][11] : 0;
   /* #59: @31 = input[0][12] */
-  w31 = arg[0] ? arg[0][12] : 0;
+  w031 = arg[0] ? arg[0][12] : 0;
   /* #60: @32 = input[0][13] */
-  w32 = arg[0] ? arg[0][13] : 0;
+  w032 = arg[0] ? arg[0][13] : 0;
   /* #61: @33 = vertcat(@6, @11, @12, @9, @7, @8, @25, @26, @27, @28, @29, @30, @31, @32) */
-  rr=w33;
-  *rr++ = w06;
-  *rr++ = w11;
-  *rr++ = w12;
-  *rr++ = w09;
-  *rr++ = w07;
-  *rr++ = w08;
-  *rr++ = w25;
-  *rr++ = w26;
-  *rr++ = w27;
-  *rr++ = w28;
-  *rr++ = w29;
-  *rr++ = w30;
-  *rr++ = w31;
-  *rr++ = w32;
+  rr=w033;
+  *rr++ = w006;
+  *rr++ = w011;
+  *rr++ = w012;
+  *rr++ = w009;
+  *rr++ = w007;
+  *rr++ = w008;
+  *rr++ = w025;
+  *rr++ = w026;
+  *rr++ = w027;
+  *rr++ = w028;
+  *rr++ = w029;
+  *rr++ = w030;
+  *rr++ = w031;
+  *rr++ = w032;
   /* #62: @5 = @33[:8] */
-  for (rr=w05, cs=w33+0; cs!=w33+8; cs+=1) *rr++ = *cs;
+  for (rr=w005, cs=w033+0; cs!=w033+8; cs+=1) *rr++ = *cs;
   /* #63: @34 = mac(@24,@5,@4) */
-  casadi_copy(w04, 8, w34);
-  for (i=0, rr=w34; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w24+j, ct=w05+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  casadi_copy(w004, 8, w034);
+  for (i=0, rr=w034; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w024+j, ct=w005+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
   /* #64: @6 = @34[0] */
-  for (rr=(&w06), cs=w34+0; cs!=w34+1; cs+=1) *rr++ = *cs;
+  for (rr=(&w006), cs=w034+0; cs!=w034+1; cs+=1) *rr++ = *cs;
   /* #65: @6 = (@6<@0) */
-  w06  = (w06<w00);
+  w006  = (w006<w000);
   /* #66: @10 = @34[:4] */
-  for (rr=w10, cs=w34+0; cs!=w34+4; cs+=1) *rr++ = *cs;
+  for (rr=w010, cs=w034+0; cs!=w034+4; cs+=1) *rr++ = *cs;
   /* #67: @13 = (-@10) */
-  for (i=0, rr=w13, cs=w10; i<4; ++i) *rr++ = (- *cs++ );
+  for (i=0, rr=w013, cs=w010; i<4; ++i) *rr++ = (- *cs++ );
   /* #68: @13 = (@6?@13:0) */
-  for (i=0, rr=w13, cs=w13; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
+  for (i=0, rr=w013, cs=w013; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
   /* #69: @11 = (!@6) */
-  w11 = (! w06 );
+  w011 = (! w006 );
   /* #70: @10 = (@11?@10:0) */
-  for (i=0, rr=w10, cs=w10; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
+  for (i=0, rr=w010, cs=w010; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
   /* #71: @13 = (@13+@10) */
-  for (i=0, rr=w13, cs=w10; i<4; ++i) (*rr++) += (*cs++);
+  for (i=0, rr=w013, cs=w010; i<4; ++i) (*rr++) += (*cs++);
   /* #72: @35 = @13[1:4] */
-  for (rr=w35, cs=w13+1; cs!=w13+4; cs+=1) *rr++ = *cs;
+  for (rr=w035, cs=w013+1; cs!=w013+4; cs+=1) *rr++ = *cs;
   /* #73: @3 = (@3+@35) */
-  for (i=0, rr=w03, cs=w35; i<3; ++i) (*rr++) += (*cs++);
+  for (i=0, rr=w003, cs=w035; i<3; ++i) (*rr++) += (*cs++);
   /* #74: @12 = ||@3||_F */
-  w12 = casadi_norm_2(3, w03);
+  w012 = casadi_norm_2(3, w003);
   /* #75: @9 = @13[0] */
-  for (rr=(&w09), cs=w13+0; cs!=w13+1; cs+=1) *rr++ = *cs;
+  for (rr=(&w009), cs=w013+0; cs!=w013+1; cs+=1) *rr++ = *cs;
   /* #76: @7 = atan2(@12,@9) */
-  w07  = atan2(w12,w09);
+  w007  = atan2(w012,w009);
   /* #77: @7 = (2.*@7) */
-  w07 = (2.* w07 );
+  w007 = (2.* w007 );
   /* #78: @7 = (@2*@7) */
-  w07  = (w02*w07);
+  w007  = (w002*w007);
   /* #79: @8 = @13[1] */
-  for (rr=(&w08), cs=w13+1; cs!=w13+2; cs+=1) *rr++ = *cs;
+  for (rr=(&w008), cs=w013+1; cs!=w013+2; cs+=1) *rr++ = *cs;
   /* #80: @25 = (@7*@8) */
-  w25  = (w07*w08);
+  w025  = (w007*w008);
   /* #81: @25 = (@25/@12) */
-  w25 /= w12;
+  w025 /= w012;
   /* #82: @26 = @13[2] */
-  for (rr=(&w26), cs=w13+2; cs!=w13+3; cs+=1) *rr++ = *cs;
+  for (rr=(&w026), cs=w013+2; cs!=w013+3; cs+=1) *rr++ = *cs;
   /* #83: @27 = (@7*@26) */
-  w27  = (w07*w26);
+  w027  = (w007*w026);
   /* #84: @27 = (@27/@12) */
-  w27 /= w12;
+  w027 /= w012;
   /* #85: @28 = @13[3] */
-  for (rr=(&w28), cs=w13+3; cs!=w13+4; cs+=1) *rr++ = *cs;
+  for (rr=(&w028), cs=w013+3; cs!=w013+4; cs+=1) *rr++ = *cs;
   /* #86: @29 = (@7*@28) */
-  w29  = (w07*w28);
+  w029  = (w007*w028);
   /* #87: @29 = (@29/@12) */
-  w29 /= w12;
-  /* #88: @13 = zeros(4x1) */
-  casadi_clear(w13, 4);
-  /* #89: @30 = @34[4] */
-  for (rr=(&w30), cs=w34+4; cs!=w34+5; cs+=1) *rr++ = *cs;
-  /* #90: @31 = @34[5] */
-  for (rr=(&w31), cs=w34+5; cs!=w34+6; cs+=1) *rr++ = *cs;
-  /* #91: @32 = (-@31) */
-  w32 = (- w31 );
-  /* #92: @36 = @34[6] */
-  for (rr=(&w36), cs=w34+6; cs!=w34+7; cs+=1) *rr++ = *cs;
-  /* #93: @37 = (-@36) */
-  w37 = (- w36 );
-  /* #94: @38 = @34[7] */
-  for (rr=(&w38), cs=w34+7; cs!=w34+8; cs+=1) *rr++ = *cs;
-  /* #95: @39 = (-@38) */
-  w39 = (- w38 );
-  /* #96: @10 = horzcat(@30, @32, @37, @39) */
-  rr=w10;
-  *rr++ = w30;
-  *rr++ = w32;
-  *rr++ = w37;
-  *rr++ = w39;
-  /* #97: @10 = @10' */
-  /* #98: @14 = horzcat(@31, @30, @39, @36) */
-  rr=w14;
-  *rr++ = w31;
-  *rr++ = w30;
-  *rr++ = w39;
-  *rr++ = w36;
-  /* #99: @14 = @14' */
-  /* #100: @15 = horzcat(@36, @38, @30, @32) */
-  rr=w15;
-  *rr++ = w36;
-  *rr++ = w38;
-  *rr++ = w30;
-  *rr++ = w32;
-  /* #101: @15 = @15' */
-  /* #102: @40 = horzcat(@38, @37, @31, @30) */
-  rr=w40;
-  *rr++ = w38;
-  *rr++ = w37;
-  *rr++ = w31;
-  *rr++ = w30;
-  /* #103: @40 = @40' */
-  /* #104: @21 = horzcat(@10, @14, @15, @40) */
-  rr=w21;
-  for (i=0, cs=w10; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w14; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w15; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w40; i<4; ++i) *rr++ = *cs++;
-  /* #105: @17 = @21' */
-  for (i=0, rr=w17, cs=w21; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #106: @38 = (-@8) */
-  w38 = (- w08 );
-  /* #107: @37 = (-@26) */
-  w37 = (- w26 );
-  /* #108: @31 = (-@28) */
-  w31 = (- w28 );
-  /* #109: @10 = vertcat(@9, @38, @37, @31) */
-  rr=w10;
-  *rr++ = w09;
-  *rr++ = w38;
-  *rr++ = w37;
-  *rr++ = w31;
-  /* #110: @14 = mac(@17,@10,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w10+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #111: @14 = (2.*@14) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #112: @38 = @14[1] */
-  for (rr=(&w38), cs=w14+1; cs!=w14+2; cs+=1) *rr++ = *cs;
-  /* #113: @38 = (@2*@38) */
-  w38  = (w02*w38);
-  /* #114: @37 = @14[2] */
-  for (rr=(&w37), cs=w14+2; cs!=w14+3; cs+=1) *rr++ = *cs;
-  /* #115: @37 = (@2*@37) */
-  w37  = (w02*w37);
-  /* #116: @31 = @14[3] */
-  for (rr=(&w31), cs=w14+3; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #117: @31 = (@2*@31) */
-  w31  = (w02*w31);
-  /* #118: @41 = vertcat(@25, @27, @29, @38, @37, @31) */
-  rr=w41;
-  *rr++ = w25;
-  *rr++ = w27;
-  *rr++ = w29;
-  *rr++ = w38;
-  *rr++ = w37;
-  *rr++ = w31;
-  /* #119: @42 = @41' */
-  casadi_copy(w41, 6, w42);
-  /* #120: @43 = 
+  w029 /= w012;
+  /* #88: @35 = zeros(3x1) */
+  casadi_clear(w035, 3);
+  /* #89: @36 = vertcat(@25, @27, @29) */
+  rr=w036;
+  *rr++ = w025;
+  *rr++ = w027;
+  *rr++ = w029;
+  /* #90: @30 = ||@36||_F */
+  w030 = casadi_norm_2(3, w036);
+  /* #91: @31 = 1e-07 */
+  w031 = 9.9999999999999995e-08;
+  /* #92: @31 = (@30<@31) */
+  w031  = (w030<w031);
+  /* #93: @37 = 
+  [[1, 0, 0], 
+   [0, 1, 0], 
+   [0, 0, 1]] */
+  wr037 = casadi_c0;
+  /* #94: @32 = (-@29) */
+  w032 = (- w029 );
+  /* #95: @38 = horzcat(@0, @32, @27) */
+  rr=w038;
+  *rr++ = w000;
+  *rr++ = w032;
+  *rr++ = w027;
+  /* #96: @38 = @38' */
+  /* #97: @32 = (-@25) */
+  w032 = (- w025 );
+  /* #98: @39 = horzcat(@29, @0, @32) */
+  rr=w039;
+  *rr++ = w029;
+  *rr++ = w000;
+  *rr++ = w032;
+  /* #99: @39 = @39' */
+  /* #100: @32 = (-@27) */
+  w032 = (- w027 );
+  /* #101: @40 = horzcat(@32, @25, @0) */
+  rr=w040;
+  *rr++ = w032;
+  *rr++ = w025;
+  *rr++ = w000;
+  /* #102: @40 = @40' */
+  /* #103: @41 = horzcat(@38, @39, @40) */
+  rr=w041;
+  for (i=0, cs=w038; i<3; ++i) *rr++ = *cs++;
+  for (i=0, cs=w039; i<3; ++i) *rr++ = *cs++;
+  for (i=0, cs=w040; i<3; ++i) *rr++ = *cs++;
+  /* #104: @42 = @41' */
+  for (i=0, rr=w042, cs=w041; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #105: @41 = (@2*@42) */
+  for (i=0, rr=w041, cs=w042; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #106: @37 = (@37-@41) */
+  for (i=0, rr=w037, cr=wr037, cs=w041; i<9; ++i) (*rr++)  = ((*cr++)-(*cs++));
+  /* #107: @37 = (@31?@37:0) */
+  for (i=0, rr=w037, cs=w037; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #108: @32 = (!@31) */
+  w032 = (! w031 );
+  /* #109: @43 = (@2*@30) */
+  w043  = (w002*w030);
+  /* #110: @44 = cos(@43) */
+  w044 = cos( w043 );
+  /* #111: @45 = (@43*@44) */
+  w045  = (w043*w044);
+  /* #112: @46 = 1e-14 */
+  w046 = 1.0000000000000000e-14;
+  /* #113: @47 = sin(@43) */
+  w047 = sin( w043 );
+  /* #114: @48 = (@46+@47) */
+  w048  = (w046+w047);
+  /* #115: @45 = (@45/@48) */
+  w045 /= w048;
+  /* #116: @38 = @45[0, 0, 0] */
+  for (cii=casadi_s0, rr=w038, cs=(&w045); cii!=casadi_s0+3; ++cii) *rr++ = cs[*cii];
+  /* #117: @41 = dense(@38) */
+  casadi_densify(w038, casadi_s1, w041, 0);
+  /* #118: @46 = (@46+@30) */
+  w046 += w030;
+  /* #119: @42 = (@42/@46) */
+  for (i=0, rr=w042; i<9; ++i) (*rr++) /= w046;
+  /* #120: @49 = (@43*@42) */
+  for (i=0, rr=w049, cs=w042; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #121: @41 = (@41-@49) */
+  for (i=0, rr=w041, cs=w049; i<9; ++i) (*rr++) -= (*cs++);
+  /* #122: @50 = 1 */
+  w050 = 1.;
+  /* #123: @50 = (@50-@45) */
+  w050 -= w045;
+  /* #124: @49 = zeros(3x3) */
+  casadi_clear(w049, 9);
+  /* #125: @38 = (@36/@46) */
+  for (i=0, rr=w038, cr=w036; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #126: @39 = @38' */
+  casadi_copy(w038, 3, w039);
+  /* #127: @51 = mac(@38,@39,@49) */
+  casadi_copy(w049, 9, w051);
+  for (i=0, rr=w051; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w038+j, ct=w039+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #128: @52 = (@50*@51) */
+  for (i=0, rr=w052, cs=w051; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #129: @41 = (@41+@52) */
+  for (i=0, rr=w041, cs=w052; i<9; ++i) (*rr++) += (*cs++);
+  /* #130: @41 = (@32?@41:0) */
+  for (i=0, rr=w041, cs=w041; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #131: @37 = (@37+@41) */
+  for (i=0, rr=w037, cs=w041; i<9; ++i) (*rr++) += (*cs++);
+  /* #132: @13 = zeros(4x1) */
+  casadi_clear(w013, 4);
+  /* #133: @53 = @34[4] */
+  for (rr=(&w053), cs=w034+4; cs!=w034+5; cs+=1) *rr++ = *cs;
+  /* #134: @54 = @34[5] */
+  for (rr=(&w054), cs=w034+5; cs!=w034+6; cs+=1) *rr++ = *cs;
+  /* #135: @55 = (-@54) */
+  w055 = (- w054 );
+  /* #136: @56 = @34[6] */
+  for (rr=(&w056), cs=w034+6; cs!=w034+7; cs+=1) *rr++ = *cs;
+  /* #137: @57 = (-@56) */
+  w057 = (- w056 );
+  /* #138: @58 = @34[7] */
+  for (rr=(&w058), cs=w034+7; cs!=w034+8; cs+=1) *rr++ = *cs;
+  /* #139: @59 = (-@58) */
+  w059 = (- w058 );
+  /* #140: @10 = horzcat(@53, @55, @57, @59) */
+  rr=w010;
+  *rr++ = w053;
+  *rr++ = w055;
+  *rr++ = w057;
+  *rr++ = w059;
+  /* #141: @10 = @10' */
+  /* #142: @14 = horzcat(@54, @53, @59, @56) */
+  rr=w014;
+  *rr++ = w054;
+  *rr++ = w053;
+  *rr++ = w059;
+  *rr++ = w056;
+  /* #143: @14 = @14' */
+  /* #144: @15 = horzcat(@56, @58, @53, @55) */
+  rr=w015;
+  *rr++ = w056;
+  *rr++ = w058;
+  *rr++ = w053;
+  *rr++ = w055;
+  /* #145: @15 = @15' */
+  /* #146: @60 = horzcat(@58, @57, @54, @53) */
+  rr=w060;
+  *rr++ = w058;
+  *rr++ = w057;
+  *rr++ = w054;
+  *rr++ = w053;
+  /* #147: @60 = @60' */
+  /* #148: @21 = horzcat(@10, @14, @15, @60) */
+  rr=w021;
+  for (i=0, cs=w010; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w014; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w015; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w060; i<4; ++i) *rr++ = *cs++;
+  /* #149: @17 = @21' */
+  for (i=0, rr=w017, cs=w021; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #150: @58 = (-@8) */
+  w058 = (- w008 );
+  /* #151: @57 = (-@26) */
+  w057 = (- w026 );
+  /* #152: @54 = (-@28) */
+  w054 = (- w028 );
+  /* #153: @10 = vertcat(@9, @58, @57, @54) */
+  rr=w010;
+  *rr++ = w009;
+  *rr++ = w058;
+  *rr++ = w057;
+  *rr++ = w054;
+  /* #154: @14 = mac(@17,@10,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w010+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #155: @14 = (2.*@14) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #156: @58 = @14[1] */
+  for (rr=(&w058), cs=w014+1; cs!=w014+2; cs+=1) *rr++ = *cs;
+  /* #157: @57 = @14[2] */
+  for (rr=(&w057), cs=w014+2; cs!=w014+3; cs+=1) *rr++ = *cs;
+  /* #158: @54 = @14[3] */
+  for (rr=(&w054), cs=w014+3; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #159: @40 = vertcat(@58, @57, @54) */
+  rr=w040;
+  *rr++ = w058;
+  *rr++ = w057;
+  *rr++ = w054;
+  /* #160: @61 = mac(@37,@40,@35) */
+  casadi_copy(w035, 3, w061);
+  for (i=0, rr=w061; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w040+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #161: @62 = vertcat(@25, @27, @29, @61) */
+  rr=w062;
+  *rr++ = w025;
+  *rr++ = w027;
+  *rr++ = w029;
+  for (i=0, cs=w061; i<3; ++i) *rr++ = *cs++;
+  /* #162: @63 = @62' */
+  casadi_copy(w062, 6, w063);
+  /* #163: @64 = 
   [[12, 0, 0, 0, 0, 0], 
    [0, 12, 0, 0, 0, 0], 
    [0, 0, 12, 0, 0, 0], 
    [0, 0, 0, 25, 0, 0], 
    [0, 0, 0, 0, 25, 0], 
    [0, 0, 0, 0, 0, 30]] */
-  wr43 = casadi_c0;
-  /* #121: @44 = mac(@42,@43,@1) */
-  casadi_copy(w01, 6, w44);
-  for (i=0, rr=w44; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w42+j, ct=wr43+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #122: @38 = mac(@44,@41,@0) */
-  casadi_copy((&w00), 1, (&w38));
-  for (i=0, rr=(&w38); i<1; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w44+j, ct=w41+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #123: @14 = zeros(1x4) */
-  casadi_clear(w14, 4);
-  /* #124: @37 = input[1][0] */
-  w37 = arg[1] ? arg[1][0] : 0;
-  /* #125: @31 = input[1][1] */
-  w31 = arg[1] ? arg[1][1] : 0;
-  /* #126: @30 = input[1][2] */
-  w30 = arg[1] ? arg[1][2] : 0;
-  /* #127: @36 = input[1][3] */
-  w36 = arg[1] ? arg[1][3] : 0;
-  /* #128: @15 = vertcat(@37, @31, @30, @36) */
-  rr=w15;
-  *rr++ = w37;
-  *rr++ = w31;
-  *rr++ = w30;
-  *rr++ = w36;
-  /* #129: @40 = @15' */
-  casadi_copy(w15, 4, w40);
-  /* #130: @20 = 
+  wr064 = casadi_c1;
+  /* #164: @65 = mac(@63,@64,@1) */
+  casadi_copy(w001, 6, w065);
+  for (i=0, rr=w065; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=wr064+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #165: @58 = mac(@65,@62,@0) */
+  casadi_copy((&w000), 1, (&w058));
+  for (i=0, rr=(&w058); i<1; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w065+j, ct=w062+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #166: @14 = zeros(1x4) */
+  casadi_clear(w014, 4);
+  /* #167: @57 = input[1][0] */
+  w057 = arg[1] ? arg[1][0] : 0;
+  /* #168: @54 = input[1][1] */
+  w054 = arg[1] ? arg[1][1] : 0;
+  /* #169: @53 = input[1][2] */
+  w053 = arg[1] ? arg[1][2] : 0;
+  /* #170: @56 = input[1][3] */
+  w056 = arg[1] ? arg[1][3] : 0;
+  /* #171: @15 = vertcat(@57, @54, @53, @56) */
+  rr=w015;
+  *rr++ = w057;
+  *rr++ = w054;
+  *rr++ = w053;
+  *rr++ = w056;
+  /* #172: @60 = @15' */
+  casadi_copy(w015, 4, w060);
+  /* #173: @20 = 
   [[0.1, 0, 0, 0], 
    [0, 500, 0, 0], 
    [0, 0, 500, 0], 
    [0, 0, 0, 500]] */
-  wr20 = casadi_c1;
-  /* #131: @45 = mac(@40,@20,@14) */
-  casadi_copy(w14, 4, w45);
-  for (i=0, rr=w45; i<4; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w40+j, ct=wr20+i*4; k<4; ++k) *rr += cs[k*1]**ct++;
-  /* #132: @0 = mac(@45,@15,@0) */
-  for (i=0, rr=(&w00); i<1; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w45+j, ct=w15+i*4; k<4; ++k) *rr += cs[k*1]**ct++;
-  /* #133: @38 = (@38+@0) */
-  w38 += w00;
-  /* #134: output[0][0] = @38 */
-  if (res[0]) res[0][0] = w38;
-  /* #135: @45 = @45' */
-  /* #136: @46 = @20' */
-  for (i=0, rr=w46, cs=wr20; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #137: @15 = mac(@40,@46,@14) */
-  casadi_copy(w14, 4, w15);
-  for (i=0, rr=w15; i<4; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w40+j, ct=w46+i*4; k<4; ++k) *rr += cs[k*1]**ct++;
-  /* #138: @15 = @15' */
-  /* #139: @45 = (@45+@15) */
-  for (i=0, rr=w45, cs=w15; i<4; ++i) (*rr++) += (*cs++);
-  /* #140: {@38, @0, @37, @31} = vertsplit(@45) */
-  w38 = w45[0];
-  w00 = w45[1];
-  w37 = w45[2];
-  w31 = w45[3];
-  /* #141: output[1][0] = @38 */
-  if (res[1]) res[1][0] = w38;
-  /* #142: output[1][1] = @0 */
-  if (res[1]) res[1][1] = w00;
-  /* #143: output[1][2] = @37 */
-  if (res[1]) res[1][2] = w37;
-  /* #144: output[1][3] = @31 */
-  if (res[1]) res[1][3] = w31;
-  /* #145: @33 = zeros(14x1) */
-  casadi_clear(w33, 14);
-  /* #146: @44 = @44' */
-  /* #147: @47 = @43' */
-  for (i=0, rr=w47, cs=wr43; i<6; ++i) for (j=0; j<6; ++j) rr[i+j*6] = *cs++;
-  /* #148: @41 = mac(@42,@47,@1) */
-  casadi_copy(w01, 6, w41);
-  for (i=0, rr=w41; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w42+j, ct=w47+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #149: @41 = @41' */
-  /* #150: @44 = (@44+@41) */
-  for (i=0, rr=w44, cs=w41; i<6; ++i) (*rr++) += (*cs++);
-  /* #151: {@31, @37, @0, @38, @30, @36} = vertsplit(@44) */
-  w31 = w44[0];
-  w37 = w44[1];
-  w00 = w44[2];
-  w38 = w44[3];
-  w30 = w44[4];
-  w36 = w44[5];
-  /* #152: @36 = (@2*@36) */
-  w36  = (w02*w36);
-  /* #153: @45 = @13; (@45[3] += @36) */
-  casadi_copy(w13, 4, w45);
-  for (rr=w45+3, cs=(&w36); rr!=w45+4; rr+=1) *rr += *cs++;
-  /* #154: @30 = (@2*@30) */
-  w30  = (w02*w30);
-  /* #155: (@45[2] += @30) */
-  for (rr=w45+2, cs=(&w30); rr!=w45+3; rr+=1) *rr += *cs++;
-  /* #156: @38 = (@2*@38) */
-  w38  = (w02*w38);
-  /* #157: (@45[1] += @38) */
-  for (rr=w45+1, cs=(&w38); rr!=w45+2; rr+=1) *rr += *cs++;
-  /* #158: @45 = (2.*@45) */
-  for (i=0, rr=w45, cs=w45; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #159: @15 = @10' */
-  casadi_copy(w10, 4, w15);
-  /* #160: @48 = mac(@45,@15,@16) */
-  casadi_copy(w16, 16, w48);
-  for (i=0, rr=w48; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w45+j, ct=w15+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #161: @49 = @48' */
-  for (i=0, rr=w49, cs=w48; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #162: {@40, @50, @51, @52} = horzsplit(@49) */
-  casadi_copy(w49, 4, w40);
-  casadi_copy(w49+4, 4, w50);
-  casadi_copy(w49+8, 4, w51);
-  casadi_copy(w49+12, 4, w52);
-  /* #163: @52 = @52' */
-  /* #164: {@38, @30, @36, @32} = horzsplit(@52) */
-  w38 = w52[0];
-  w30 = w52[1];
-  w36 = w52[2];
-  w32 = w52[3];
-  /* #165: @34 = @4; (@34[4] += @32) */
-  casadi_copy(w04, 8, w34);
-  for (rr=w34+4, cs=(&w32); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #166: (@34[5] += @36) */
-  for (rr=w34+5, cs=(&w36); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #167: @30 = (-@30) */
-  w30 = (- w30 );
-  /* #168: (@34[6] += @30) */
-  for (rr=w34+6, cs=(&w30); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #169: (@34[7] += @38) */
-  for (rr=w34+7, cs=(&w38); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #170: @51 = @51' */
-  /* #171: {@38, @30, @36, @32} = horzsplit(@51) */
-  w38 = w51[0];
-  w30 = w51[1];
-  w36 = w51[2];
-  w32 = w51[3];
-  /* #172: @32 = (-@32) */
-  w32 = (- w32 );
-  /* #173: (@34[5] += @32) */
-  for (rr=w34+5, cs=(&w32); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #174: (@34[4] += @36) */
-  for (rr=w34+4, cs=(&w36); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #175: (@34[7] += @30) */
-  for (rr=w34+7, cs=(&w30); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #176: (@34[6] += @38) */
-  for (rr=w34+6, cs=(&w38); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #177: @50 = @50' */
-  /* #178: {@38, @30, @36, @32} = horzsplit(@50) */
-  w38 = w50[0];
-  w30 = w50[1];
-  w36 = w50[2];
-  w32 = w50[3];
-  /* #179: (@34[6] += @32) */
-  for (rr=w34+6, cs=(&w32); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #180: @36 = (-@36) */
-  w36 = (- w36 );
-  /* #181: (@34[7] += @36) */
-  for (rr=w34+7, cs=(&w36); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #182: (@34[4] += @30) */
-  for (rr=w34+4, cs=(&w30); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #183: (@34[5] += @38) */
-  for (rr=w34+5, cs=(&w38); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #184: @40 = @40' */
-  /* #185: {@38, @30, @36, @32} = horzsplit(@40) */
-  w38 = w40[0];
-  w30 = w40[1];
-  w36 = w40[2];
-  w32 = w40[3];
-  /* #186: @32 = (-@32) */
-  w32 = (- w32 );
-  /* #187: (@34[7] += @32) */
-  for (rr=w34+7, cs=(&w32); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #188: @36 = (-@36) */
-  w36 = (- w36 );
-  /* #189: (@34[6] += @36) */
-  for (rr=w34+6, cs=(&w36); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #190: @30 = (-@30) */
-  w30 = (- w30 );
-  /* #191: (@34[5] += @30) */
-  for (rr=w34+5, cs=(&w30); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #192: (@34[4] += @38) */
-  for (rr=w34+4, cs=(&w38); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #193: @40 = mac(@21,@45,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w21+j, ct=w45+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #194: {@38, @30, @36, @32} = vertsplit(@40) */
-  w38 = w40[0];
-  w30 = w40[1];
-  w36 = w40[2];
-  w32 = w40[3];
-  /* #195: @32 = (-@32) */
-  w32 = (- w32 );
-  /* #196: @40 = @13; (@40[3] += @32) */
-  casadi_copy(w13, 4, w40);
-  for (rr=w40+3, cs=(&w32); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #197: @36 = (-@36) */
-  w36 = (- w36 );
-  /* #198: (@40[2] += @36) */
-  for (rr=w40+2, cs=(&w36); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #199: @30 = (-@30) */
-  w30 = (- w30 );
-  /* #200: (@40[1] += @30) */
-  for (rr=w40+1, cs=(&w30); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #201: (@40[0] += @38) */
-  for (rr=w40+0, cs=(&w38); rr!=w40+1; rr+=1) *rr += *cs++;
-  /* #202: @38 = (@0/@12) */
-  w38  = (w00/w12);
-  /* #203: @30 = (@7*@38) */
-  w30  = (w07*w38);
-  /* #204: (@40[3] += @30) */
-  for (rr=w40+3, cs=(&w30); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #205: @30 = (@37/@12) */
-  w30  = (w37/w12);
-  /* #206: @36 = (@7*@30) */
-  w36  = (w07*w30);
-  /* #207: (@40[2] += @36) */
-  for (rr=w40+2, cs=(&w36); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #208: @36 = (@31/@12) */
-  w36  = (w31/w12);
-  /* #209: @32 = (@7*@36) */
-  w32  = (w07*w36);
-  /* #210: (@40[1] += @32) */
-  for (rr=w40+1, cs=(&w32); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #211: @32 = sq(@12) */
-  w32 = casadi_sq( w12 );
-  /* #212: @39 = sq(@9) */
-  w39 = casadi_sq( w09 );
-  /* #213: @32 = (@32+@39) */
-  w32 += w39;
-  /* #214: @39 = (@12/@32) */
-  w39  = (w12/w32);
-  /* #215: @53 = (@28*@38) */
-  w53  = (w28*w38);
-  /* #216: @53 = (@2*@53) */
-  w53  = (w02*w53);
-  /* #217: @54 = (@26*@30) */
-  w54  = (w26*w30);
-  /* #218: @54 = (@2*@54) */
-  w54  = (w02*w54);
-  /* #219: @53 = (@53+@54) */
-  w53 += w54;
-  /* #220: @54 = (@8*@36) */
-  w54  = (w08*w36);
-  /* #221: @54 = (@2*@54) */
-  w54  = (w02*w54);
-  /* #222: @53 = (@53+@54) */
-  w53 += w54;
-  /* #223: @53 = (2.*@53) */
-  w53 = (2.* w53 );
-  /* #224: @54 = (@39*@53) */
-  w54  = (w39*w53);
-  /* #225: @54 = (-@54) */
-  w54 = (- w54 );
-  /* #226: (@40[0] += @54) */
-  for (rr=w40+0, cs=(&w54); rr!=w40+1; rr+=1) *rr += *cs++;
-  /* #227: @27 = (@27/@12) */
-  w27 /= w12;
-  /* #228: @54 = (@27*@37) */
-  w54  = (w27*w37);
-  /* #229: @54 = (-@54) */
-  w54 = (- w54 );
-  /* #230: @29 = (@29/@12) */
-  w29 /= w12;
-  /* #231: @55 = (@29*@0) */
-  w55  = (w29*w00);
-  /* #232: @54 = (@54-@55) */
-  w54 -= w55;
-  /* #233: @25 = (@25/@12) */
-  w25 /= w12;
-  /* #234: @55 = (@25*@31) */
-  w55  = (w25*w31);
-  /* #235: @54 = (@54-@55) */
-  w54 -= w55;
-  /* #236: @55 = (@9/@32) */
-  w55  = (w09/w32);
-  /* #237: @56 = (@55*@53) */
-  w56  = (w55*w53);
-  /* #238: @54 = (@54+@56) */
-  w54 += w56;
-  /* #239: @54 = (@54/@12) */
-  w54 /= w12;
-  /* #240: @35 = (@54*@3) */
-  for (i=0, rr=w35, cs=w03; i<3; ++i) (*rr++)  = (w54*(*cs++));
-  /* #241: (@40[1:4] += @35) */
-  for (rr=w40+1, cs=w35; rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #242: @50 = (@11?@40:0) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #243: @40 = (-@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (- *cs++ );
-  /* #244: @40 = (@6?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #245: @50 = (@50+@40) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #246: (@34[:4] += @50) */
-  for (rr=w34+0, cs=w50; rr!=w34+4; rr+=1) *rr += *cs++;
-  /* #247: @5 = mac(@23,@34,@4) */
-  casadi_copy(w04, 8, w05);
-  for (i=0, rr=w05; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w23+j, ct=w34+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
-  /* #248: @57 = @33; (@57[:8] += @5) */
-  casadi_copy(w33, 14, w57);
-  for (rr=w57+0, cs=w05; rr!=w57+8; rr+=1) *rr += *cs++;
-  /* #249: {@56, @58, @59, @60, @61, @62, @63, @64, @65, @66, @67, @68, @69, @70} = vertsplit(@57) */
-  w56 = w57[0];
-  w58 = w57[1];
-  w59 = w57[2];
-  w60 = w57[3];
-  w61 = w57[4];
-  w62 = w57[5];
-  w63 = w57[6];
-  w64 = w57[7];
-  w65 = w57[8];
-  w66 = w57[9];
-  w67 = w57[10];
-  w68 = w57[11];
-  w69 = w57[12];
-  w70 = w57[13];
-  /* #250: output[1][4] = @56 */
-  if (res[1]) res[1][4] = w56;
-  /* #251: output[1][5] = @58 */
-  if (res[1]) res[1][5] = w58;
-  /* #252: output[1][6] = @59 */
-  if (res[1]) res[1][6] = w59;
-  /* #253: output[1][7] = @60 */
-  if (res[1]) res[1][7] = w60;
-  /* #254: output[1][8] = @61 */
-  if (res[1]) res[1][8] = w61;
-  /* #255: output[1][9] = @62 */
-  if (res[1]) res[1][9] = w62;
-  /* #256: output[1][10] = @63 */
-  if (res[1]) res[1][10] = w63;
-  /* #257: output[1][11] = @64 */
-  if (res[1]) res[1][11] = w64;
-  /* #258: output[1][12] = @65 */
-  if (res[1]) res[1][12] = w65;
-  /* #259: output[1][13] = @66 */
-  if (res[1]) res[1][13] = w66;
-  /* #260: output[1][14] = @67 */
-  if (res[1]) res[1][14] = w67;
-  /* #261: output[1][15] = @68 */
-  if (res[1]) res[1][15] = w68;
-  /* #262: output[1][16] = @69 */
-  if (res[1]) res[1][16] = w69;
-  /* #263: output[1][17] = @70 */
-  if (res[1]) res[1][17] = w70;
-  /* #264: @71 = zeros(18x18,80nz) */
-  casadi_clear(w71, 80);
-  /* #265: @5 = ones(18x1,8nz) */
-  casadi_fill(w05, 8, 1.);
-  /* #266: {@70, NULL, NULL, NULL, @69, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@5) */
-  w70 = w05[0];
-  w69 = w05[1];
-  /* #267: @72 = 00 */
-  /* #268: @68 = vertcat(@70, @72, @72, @72) */
-  rr=(&w68);
-  *rr++ = w70;
-  /* #269: @68 = @68' */
-  /* #270: @50 = mac(@68,@20,@14) */
-  casadi_copy(w14, 4, w50);
-  casadi_mtimes((&w68), casadi_s2, wr20, casadi_s1, w50, casadi_s0, w, 0);
-  /* #271: @50 = @50' */
-  /* #272: @40 = mac(@68,@46,@14) */
-  casadi_copy(w14, 4, w40);
-  casadi_mtimes((&w68), casadi_s2, w46, casadi_s1, w40, casadi_s0, w, 0);
-  /* #273: @40 = @40' */
-  /* #274: @50 = (@50+@40) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #275: {@68, @70, @67, @66} = vertsplit(@50) */
-  w68 = w50[0];
-  w70 = w50[1];
-  w67 = w50[2];
-  w66 = w50[3];
-  /* #276: @69 = sparsity_cast(@69) */
-  /* #277: @5 = mac(@24,@69,@4) */
-  casadi_copy(w04, 8, w05);
-  casadi_mtimes(w24, casadi_s5, (&w69), casadi_s4, w05, casadi_s3, w, 0);
-  /* #278: @50 = @5[:4] */
-  for (rr=w50, cs=w05+0; cs!=w05+4; cs+=1) *rr++ = *cs;
-  /* #279: @40 = (-@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) *rr++ = (- *cs++ );
-  /* #280: @40 = (@6?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #281: @50 = (@11?@50:0) */
-  for (i=0, rr=w50, cs=w50; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #282: @40 = (@40+@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++) += (*cs++);
-  /* #283: @69 = @40[0] */
-  for (rr=(&w69), cs=w40+0; cs!=w40+1; cs+=1) *rr++ = *cs;
-  /* #284: @65 = @40[1] */
-  for (rr=(&w65), cs=w40+1; cs!=w40+2; cs+=1) *rr++ = *cs;
-  /* #285: @64 = (-@65) */
-  w64 = (- w65 );
-  /* #286: @63 = @40[2] */
-  for (rr=(&w63), cs=w40+2; cs!=w40+3; cs+=1) *rr++ = *cs;
-  /* #287: @62 = (-@63) */
-  w62 = (- w63 );
-  /* #288: @61 = @40[3] */
-  for (rr=(&w61), cs=w40+3; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #289: @60 = (-@61) */
-  w60 = (- w61 );
-  /* #290: @50 = vertcat(@69, @64, @62, @60) */
-  rr=w50;
-  *rr++ = w69;
-  *rr++ = w64;
-  *rr++ = w62;
-  *rr++ = w60;
-  /* #291: @51 = @50' */
-  casadi_copy(w50, 4, w51);
-  /* #292: @49 = mac(@45,@51,@16) */
-  casadi_copy(w16, 16, w49);
-  for (i=0, rr=w49; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w45+j, ct=w51+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #293: @35 = @40[1:4] */
-  for (rr=w35, cs=w40+1; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #294: @64 = dot(@3, @35) */
-  w64 = casadi_dot(3, w03, w35);
-  /* #295: @64 = (@64/@12) */
-  w64 /= w12;
-  /* #296: @62 = (@55*@64) */
-  w62  = (w55*w64);
-  /* #297: @60 = (@39*@69) */
-  w60  = (w39*w69);
-  /* #298: @62 = (@62-@60) */
-  w62 -= w60;
-  /* #299: @62 = (2.*@62) */
-  w62 = (2.* w62 );
-  /* #300: @62 = (@2*@62) */
-  w62  = (w02*w62);
-  /* #301: @60 = (@8*@62) */
-  w60  = (w08*w62);
-  /* #302: @59 = (@7*@65) */
-  w59  = (w07*w65);
-  /* #303: @60 = (@60+@59) */
-  w60 += w59;
-  /* #304: @60 = (@60/@12) */
-  w60 /= w12;
-  /* #305: @59 = (@25*@64) */
-  w59  = (w25*w64);
-  /* #306: @60 = (@60-@59) */
-  w60 -= w59;
-  /* #307: @59 = (@26*@62) */
-  w59  = (w26*w62);
-  /* #308: @58 = (@7*@63) */
-  w58  = (w07*w63);
-  /* #309: @59 = (@59+@58) */
-  w59 += w58;
-  /* #310: @59 = (@59/@12) */
-  w59 /= w12;
-  /* #311: @58 = (@27*@64) */
-  w58  = (w27*w64);
-  /* #312: @59 = (@59-@58) */
-  w59 -= w58;
-  /* #313: @58 = (@28*@62) */
-  w58  = (w28*w62);
-  /* #314: @56 = (@7*@61) */
-  w56  = (w07*w61);
-  /* #315: @58 = (@58+@56) */
-  w58 += w56;
-  /* #316: @58 = (@58/@12) */
-  w58 /= w12;
-  /* #317: @56 = (@29*@64) */
-  w56  = (w29*w64);
-  /* #318: @58 = (@58-@56) */
-  w58 -= w56;
-  /* #319: @40 = mac(@17,@50,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w50+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #320: @56 = @5[4] */
-  for (rr=(&w56), cs=w05+4; cs!=w05+5; cs+=1) *rr++ = *cs;
-  /* #321: @73 = @5[5] */
-  for (rr=(&w73), cs=w05+5; cs!=w05+6; cs+=1) *rr++ = *cs;
-  /* #322: @74 = (-@73) */
-  w74 = (- w73 );
-  /* #323: @75 = @5[6] */
-  for (rr=(&w75), cs=w05+6; cs!=w05+7; cs+=1) *rr++ = *cs;
-  /* #324: @76 = (-@75) */
-  w76 = (- w75 );
-  /* #325: @77 = @5[7] */
-  for (rr=(&w77), cs=w05+7; cs!=w05+8; cs+=1) *rr++ = *cs;
-  /* #326: @78 = (-@77) */
-  w78 = (- w77 );
-  /* #327: @50 = horzcat(@56, @74, @76, @78) */
-  rr=w50;
-  *rr++ = w56;
-  *rr++ = w74;
-  *rr++ = w76;
-  *rr++ = w78;
-  /* #328: @50 = @50' */
-  /* #329: @51 = horzcat(@73, @56, @78, @75) */
-  rr=w51;
-  *rr++ = w73;
-  *rr++ = w56;
-  *rr++ = w78;
-  *rr++ = w75;
-  /* #330: @51 = @51' */
-  /* #331: @52 = horzcat(@75, @77, @56, @74) */
-  rr=w52;
-  *rr++ = w75;
-  *rr++ = w77;
-  *rr++ = w56;
-  *rr++ = w74;
-  /* #332: @52 = @52' */
-  /* #333: @79 = horzcat(@77, @76, @73, @56) */
-  rr=w79;
-  *rr++ = w77;
-  *rr++ = w76;
-  *rr++ = w73;
-  *rr++ = w56;
-  /* #334: @79 = @79' */
-  /* #335: @48 = horzcat(@50, @51, @52, @79) */
-  rr=w48;
-  for (i=0, cs=w50; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w51; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w52; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w79; i<4; ++i) *rr++ = *cs++;
-  /* #336: @80 = @48' */
-  for (i=0, rr=w80, cs=w48; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #337: @50 = mac(@80,@10,@13) */
-  casadi_copy(w13, 4, w50);
-  for (i=0, rr=w50; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w80+j, ct=w10+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #338: @40 = (@40+@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++) += (*cs++);
-  /* #339: @40 = (2.*@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #340: @77 = @40[1] */
-  for (rr=(&w77), cs=w40+1; cs!=w40+2; cs+=1) *rr++ = *cs;
-  /* #341: @77 = (@2*@77) */
-  w77  = (w02*w77);
-  /* #342: @76 = @40[2] */
-  for (rr=(&w76), cs=w40+2; cs!=w40+3; cs+=1) *rr++ = *cs;
-  /* #343: @76 = (@2*@76) */
-  w76  = (w02*w76);
-  /* #344: @73 = @40[3] */
-  for (rr=(&w73), cs=w40+3; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #345: @73 = (@2*@73) */
-  w73  = (w02*w73);
-  /* #346: @44 = vertcat(@60, @59, @58, @77, @76, @73) */
-  rr=w44;
-  *rr++ = w60;
-  *rr++ = w59;
-  *rr++ = w58;
-  *rr++ = w77;
-  *rr++ = w76;
-  *rr++ = w73;
-  /* #347: @44 = @44' */
-  /* #348: @41 = mac(@44,@43,@1) */
-  casadi_copy(w01, 6, w41);
-  for (i=0, rr=w41; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w44+j, ct=wr43+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #349: @41 = @41' */
-  /* #350: @42 = mac(@44,@47,@1) */
-  casadi_copy(w01, 6, w42);
-  for (i=0, rr=w42; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w44+j, ct=w47+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #351: @42 = @42' */
-  /* #352: @41 = (@41+@42) */
-  for (i=0, rr=w41, cs=w42; i<6; ++i) (*rr++) += (*cs++);
-  /* #353: {@77, @76, @73, @56, @75, @74} = vertsplit(@41) */
-  w77 = w41[0];
-  w76 = w41[1];
-  w73 = w41[2];
-  w56 = w41[3];
-  w75 = w41[4];
-  w74 = w41[5];
-  /* #354: @74 = (@2*@74) */
-  w74  = (w02*w74);
-  /* #355: @40 = @13; (@40[3] += @74) */
-  casadi_copy(w13, 4, w40);
-  for (rr=w40+3, cs=(&w74); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #356: @75 = (@2*@75) */
-  w75  = (w02*w75);
-  /* #357: (@40[2] += @75) */
-  for (rr=w40+2, cs=(&w75); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #358: @56 = (@2*@56) */
-  w56  = (w02*w56);
-  /* #359: (@40[1] += @56) */
-  for (rr=w40+1, cs=(&w56); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #360: @40 = (2.*@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #361: @80 = mac(@40,@15,@16) */
-  casadi_copy(w16, 16, w80);
-  for (i=0, rr=w80; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w40+j, ct=w15+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #362: @49 = (@49+@80) */
-  for (i=0, rr=w49, cs=w80; i<16; ++i) (*rr++) += (*cs++);
-  /* #363: @80 = @49' */
-  for (i=0, rr=w80, cs=w49; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #364: {@50, @51, @52, @79} = horzsplit(@80) */
-  casadi_copy(w80, 4, w50);
-  casadi_copy(w80+4, 4, w51);
-  casadi_copy(w80+8, 4, w52);
-  casadi_copy(w80+12, 4, w79);
-  /* #365: @79 = @79' */
-  /* #366: {@56, @75, @74, @78} = horzsplit(@79) */
-  w56 = w79[0];
-  w75 = w79[1];
-  w74 = w79[2];
-  w78 = w79[3];
-  /* #367: @5 = @4; (@5[4] += @78) */
-  casadi_copy(w04, 8, w05);
-  for (rr=w05+4, cs=(&w78); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #368: (@5[5] += @74) */
-  for (rr=w05+5, cs=(&w74); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #369: @75 = (-@75) */
-  w75 = (- w75 );
-  /* #370: (@5[6] += @75) */
-  for (rr=w05+6, cs=(&w75); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #371: (@5[7] += @56) */
-  for (rr=w05+7, cs=(&w56); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #372: @52 = @52' */
-  /* #373: {@56, @75, @74, @78} = horzsplit(@52) */
-  w56 = w52[0];
-  w75 = w52[1];
-  w74 = w52[2];
-  w78 = w52[3];
-  /* #374: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #375: (@5[5] += @78) */
-  for (rr=w05+5, cs=(&w78); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #376: (@5[4] += @74) */
-  for (rr=w05+4, cs=(&w74); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #377: (@5[7] += @75) */
-  for (rr=w05+7, cs=(&w75); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #378: (@5[6] += @56) */
-  for (rr=w05+6, cs=(&w56); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #379: @51 = @51' */
-  /* #380: {@56, @75, @74, @78} = horzsplit(@51) */
-  w56 = w51[0];
-  w75 = w51[1];
-  w74 = w51[2];
-  w78 = w51[3];
-  /* #381: (@5[6] += @78) */
-  for (rr=w05+6, cs=(&w78); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #382: @74 = (-@74) */
-  w74 = (- w74 );
-  /* #383: (@5[7] += @74) */
-  for (rr=w05+7, cs=(&w74); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #384: (@5[4] += @75) */
-  for (rr=w05+4, cs=(&w75); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #385: (@5[5] += @56) */
-  for (rr=w05+5, cs=(&w56); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #386: @50 = @50' */
-  /* #387: {@56, @75, @74, @78} = horzsplit(@50) */
-  w56 = w50[0];
-  w75 = w50[1];
-  w74 = w50[2];
-  w78 = w50[3];
-  /* #388: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #389: (@5[7] += @78) */
-  for (rr=w05+7, cs=(&w78); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #390: @74 = (-@74) */
-  w74 = (- w74 );
-  /* #391: (@5[6] += @74) */
-  for (rr=w05+6, cs=(&w74); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #392: @75 = (-@75) */
-  w75 = (- w75 );
-  /* #393: (@5[5] += @75) */
-  for (rr=w05+5, cs=(&w75); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #394: (@5[4] += @56) */
-  for (rr=w05+4, cs=(&w56); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #395: @50 = mac(@21,@40,@13) */
-  casadi_copy(w13, 4, w50);
-  for (i=0, rr=w50; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w21+j, ct=w40+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #396: @40 = mac(@48,@45,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w48+j, ct=w45+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #397: @50 = (@50+@40) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #398: {@56, @75, @74, @78} = vertsplit(@50) */
-  w56 = w50[0];
-  w75 = w50[1];
-  w74 = w50[2];
-  w78 = w50[3];
-  /* #399: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #400: @50 = @13; (@50[3] += @78) */
-  casadi_copy(w13, 4, w50);
-  for (rr=w50+3, cs=(&w78); rr!=w50+4; rr+=1) *rr += *cs++;
-  /* #401: @74 = (-@74) */
-  w74 = (- w74 );
-  /* #402: (@50[2] += @74) */
-  for (rr=w50+2, cs=(&w74); rr!=w50+3; rr+=1) *rr += *cs++;
-  /* #403: @75 = (-@75) */
-  w75 = (- w75 );
-  /* #404: (@50[1] += @75) */
-  for (rr=w50+1, cs=(&w75); rr!=w50+2; rr+=1) *rr += *cs++;
-  /* #405: (@50[0] += @56) */
-  for (rr=w50+0, cs=(&w56); rr!=w50+1; rr+=1) *rr += *cs++;
-  /* #406: @56 = (@38*@62) */
-  w56  = (w38*w62);
-  /* #407: @75 = (@73/@12) */
-  w75  = (w73/w12);
-  /* #408: @74 = (@38/@12) */
-  w74  = (w38/w12);
-  /* #409: @78 = (@74*@64) */
-  w78  = (w74*w64);
-  /* #410: @75 = (@75-@78) */
-  w75 -= w78;
-  /* #411: @78 = (@7*@75) */
-  w78  = (w07*w75);
-  /* #412: @56 = (@56+@78) */
-  w56 += w78;
-  /* #413: (@50[3] += @56) */
-  for (rr=w50+3, cs=(&w56); rr!=w50+4; rr+=1) *rr += *cs++;
-  /* #414: @56 = (@30*@62) */
-  w56  = (w30*w62);
-  /* #415: @78 = (@76/@12) */
-  w78  = (w76/w12);
-  /* #416: @81 = (@30/@12) */
-  w81  = (w30/w12);
-  /* #417: @82 = (@81*@64) */
-  w82  = (w81*w64);
-  /* #418: @78 = (@78-@82) */
-  w78 -= w82;
-  /* #419: @82 = (@7*@78) */
-  w82  = (w07*w78);
-  /* #420: @56 = (@56+@82) */
-  w56 += w82;
-  /* #421: (@50[2] += @56) */
-  for (rr=w50+2, cs=(&w56); rr!=w50+3; rr+=1) *rr += *cs++;
-  /* #422: @62 = (@36*@62) */
-  w62  = (w36*w62);
-  /* #423: @56 = (@77/@12) */
-  w56  = (w77/w12);
-  /* #424: @82 = (@36/@12) */
-  w82  = (w36/w12);
-  /* #425: @83 = (@82*@64) */
-  w83  = (w82*w64);
-  /* #426: @56 = (@56-@83) */
-  w56 -= w83;
-  /* #427: @83 = (@7*@56) */
-  w83  = (w07*w56);
-  /* #428: @62 = (@62+@83) */
-  w62 += w83;
-  /* #429: (@50[1] += @62) */
-  for (rr=w50+1, cs=(&w62); rr!=w50+2; rr+=1) *rr += *cs++;
-  /* #430: @62 = (@64/@32) */
-  w62  = (w64/w32);
-  /* #431: @83 = (@39/@32) */
-  w83  = (w39/w32);
-  /* #432: @84 = (2.*@12) */
-  w84 = (2.* w12 );
-  /* #433: @85 = (@84*@64) */
-  w85  = (w84*w64);
-  /* #434: @9 = (2.*@9) */
-  w09 = (2.* w09 );
-  /* #435: @86 = (@9*@69) */
-  w86  = (w09*w69);
-  /* #436: @85 = (@85+@86) */
-  w85 += w86;
-  /* #437: @86 = (@83*@85) */
-  w86  = (w83*w85);
-  /* #438: @62 = (@62-@86) */
-  w62 -= w86;
-  /* #439: @62 = (@53*@62) */
-  w62  = (w53*w62);
-  /* #440: @61 = (@38*@61) */
-  w61  = (w38*w61);
-  /* #441: @75 = (@28*@75) */
-  w75  = (w28*w75);
-  /* #442: @61 = (@61+@75) */
-  w61 += w75;
-  /* #443: @61 = (@2*@61) */
-  w61  = (w02*w61);
-  /* #444: @63 = (@30*@63) */
-  w63  = (w30*w63);
-  /* #445: @78 = (@26*@78) */
-  w78  = (w26*w78);
-  /* #446: @63 = (@63+@78) */
-  w63 += w78;
-  /* #447: @63 = (@2*@63) */
-  w63  = (w02*w63);
-  /* #448: @61 = (@61+@63) */
-  w61 += w63;
-  /* #449: @65 = (@36*@65) */
-  w65  = (w36*w65);
-  /* #450: @56 = (@8*@56) */
-  w56  = (w08*w56);
-  /* #451: @65 = (@65+@56) */
-  w65 += w56;
-  /* #452: @65 = (@2*@65) */
-  w65  = (w02*w65);
-  /* #453: @61 = (@61+@65) */
-  w61 += w65;
-  /* #454: @61 = (2.*@61) */
-  w61 = (2.* w61 );
-  /* #455: @65 = (@39*@61) */
-  w65  = (w39*w61);
-  /* #456: @62 = (@62+@65) */
-  w62 += w65;
-  /* #457: @62 = (-@62) */
-  w62 = (- w62 );
-  /* #458: (@50[0] += @62) */
-  for (rr=w50+0, cs=(&w62); rr!=w50+1; rr+=1) *rr += *cs++;
-  /* #459: @58 = (@58/@12) */
-  w58 /= w12;
-  /* #460: @62 = (@29/@12) */
-  w62  = (w29/w12);
-  /* #461: @65 = (@62*@64) */
-  w65  = (w62*w64);
-  /* #462: @58 = (@58-@65) */
-  w58 -= w65;
-  /* #463: @58 = (@0*@58) */
-  w58  = (w00*w58);
-  /* #464: @73 = (@29*@73) */
-  w73  = (w29*w73);
-  /* #465: @58 = (@58+@73) */
-  w58 += w73;
-  /* #466: @58 = (-@58) */
-  w58 = (- w58 );
-  /* #467: @59 = (@59/@12) */
-  w59 /= w12;
-  /* #468: @73 = (@27/@12) */
-  w73  = (w27/w12);
-  /* #469: @65 = (@73*@64) */
-  w65  = (w73*w64);
-  /* #470: @59 = (@59-@65) */
-  w59 -= w65;
-  /* #471: @59 = (@37*@59) */
-  w59  = (w37*w59);
-  /* #472: @76 = (@27*@76) */
-  w76  = (w27*w76);
-  /* #473: @59 = (@59+@76) */
-  w59 += w76;
-  /* #474: @58 = (@58-@59) */
-  w58 -= w59;
-  /* #475: @60 = (@60/@12) */
-  w60 /= w12;
-  /* #476: @59 = (@25/@12) */
-  w59  = (w25/w12);
-  /* #477: @76 = (@59*@64) */
-  w76  = (w59*w64);
-  /* #478: @60 = (@60-@76) */
-  w60 -= w76;
-  /* #479: @60 = (@31*@60) */
-  w60  = (w31*w60);
-  /* #480: @77 = (@25*@77) */
-  w77  = (w25*w77);
-  /* #481: @60 = (@60+@77) */
-  w60 += w77;
-  /* #482: @58 = (@58-@60) */
-  w58 -= w60;
-  /* #483: @69 = (@69/@32) */
-  w69 /= w32;
-  /* #484: @60 = (@55/@32) */
-  w60  = (w55/w32);
-  /* #485: @85 = (@60*@85) */
-  w85  = (w60*w85);
-  /* #486: @69 = (@69-@85) */
-  w69 -= w85;
-  /* #487: @69 = (@53*@69) */
-  w69  = (w53*w69);
-  /* #488: @61 = (@55*@61) */
-  w61  = (w55*w61);
-  /* #489: @69 = (@69+@61) */
-  w69 += w61;
-  /* #490: @58 = (@58+@69) */
-  w58 += w69;
-  /* #491: @58 = (@58/@12) */
-  w58 /= w12;
-  /* #492: @69 = (@54/@12) */
-  w69  = (w54/w12);
-  /* #493: @64 = (@69*@64) */
-  w64  = (w69*w64);
-  /* #494: @58 = (@58-@64) */
-  w58 -= w64;
-  /* #495: @87 = (@3*@58) */
-  for (i=0, rr=w87, cr=w03; i<3; ++i) (*rr++)  = ((*cr++)*w58);
-  /* #496: @35 = (@54*@35) */
-  for (i=0, rr=w35, cs=w35; i<3; ++i) (*rr++)  = (w54*(*cs++));
-  /* #497: @87 = (@87+@35) */
-  for (i=0, rr=w87, cs=w35; i<3; ++i) (*rr++) += (*cs++);
-  /* #498: (@50[1:4] += @87) */
-  for (rr=w50+1, cs=w87; rr!=w50+4; rr+=1) *rr += *cs++;
-  /* #499: @40 = (@11?@50:0) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #500: @50 = (-@50) */
-  for (i=0, rr=w50, cs=w50; i<4; ++i) *rr++ = (- *cs++ );
-  /* #501: @50 = (@6?@50:0) */
-  for (i=0, rr=w50, cs=w50; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #502: @40 = (@40+@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++) += (*cs++);
-  /* #503: (@5[:4] += @40) */
-  for (rr=w05+0, cs=w40; rr!=w05+4; rr+=1) *rr += *cs++;
-  /* #504: @34 = mac(@23,@5,@4) */
-  casadi_copy(w04, 8, w34);
-  for (i=0, rr=w34; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w23+j, ct=w05+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
-  /* #505: @57 = @33; (@57[:8] += @34) */
-  casadi_copy(w33, 14, w57);
-  for (rr=w57+0, cs=w34; rr!=w57+8; rr+=1) *rr += *cs++;
-  /* #506: {@58, @64, @61, @85, @77, @76, @65, @56, @63, @78, @75, @86, @88, @89} = vertsplit(@57) */
-  w58 = w57[0];
-  w64 = w57[1];
-  w61 = w57[2];
-  w85 = w57[3];
-  w77 = w57[4];
-  w76 = w57[5];
-  w65 = w57[6];
-  w56 = w57[7];
-  w63 = w57[8];
-  w78 = w57[9];
-  w75 = w57[10];
-  w86 = w57[11];
-  w88 = w57[12];
-  w89 = w57[13];
-  /* #507: @90 = vertcat(@68, @70, @67, @66, @58, @64, @61, @85, @77, @76, @65, @56, @63, @78, @75, @86, @88, @89) */
-  rr=w90;
-  *rr++ = w68;
-  *rr++ = w70;
-  *rr++ = w67;
-  *rr++ = w66;
-  *rr++ = w58;
-  *rr++ = w64;
-  *rr++ = w61;
-  *rr++ = w85;
-  *rr++ = w77;
-  *rr++ = w76;
-  *rr++ = w65;
-  *rr++ = w56;
-  *rr++ = w63;
-  *rr++ = w78;
-  *rr++ = w75;
-  *rr++ = w86;
-  *rr++ = w88;
-  *rr++ = w89;
-  /* #508: @91 = @90[:12] */
-  for (rr=w91, cs=w90+0; cs!=w90+12; cs+=1) *rr++ = *cs;
-  /* #509: (@71[0, 1, 2, 3, 16, 17, 18, 19, 20, 21, 22, 23] = @91) */
-  for (cii=casadi_s6, rr=w71, cs=w91; cii!=casadi_s6+12; ++cii, ++cs) rr[*cii] = *cs;
-  /* #510: (@71[0, 4, 8, 12, 16, 24, 32, 40, 48, 56, 64, 72] = @91) */
-  for (cii=casadi_s7, rr=w71, cs=w91; cii!=casadi_s7+12; ++cii, ++cs) rr[*cii] = *cs;
-  /* #511: @92 = ones(18x1,2nz) */
-  casadi_fill(w92, 2, 1.);
-  /* #512: {NULL, @68, NULL, NULL, NULL, @70, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@92) */
-  w68 = w92[0];
-  w70 = w92[1];
-  /* #513: @67 = vertcat(@72, @68, @72, @72) */
-  rr=(&w67);
-  *rr++ = w68;
-  /* #514: @67 = @67' */
-  /* #515: @40 = mac(@67,@20,@14) */
-  casadi_copy(w14, 4, w40);
-  casadi_mtimes((&w67), casadi_s8, wr20, casadi_s1, w40, casadi_s0, w, 0);
-  /* #516: @40 = @40' */
-  /* #517: @50 = mac(@67,@46,@14) */
-  casadi_copy(w14, 4, w50);
-  casadi_mtimes((&w67), casadi_s8, w46, casadi_s1, w50, casadi_s0, w, 0);
-  /* #518: @50 = @50' */
-  /* #519: @40 = (@40+@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++) += (*cs++);
-  /* #520: {@67, @68, @66, @58} = vertsplit(@40) */
-  w67 = w40[0];
-  w68 = w40[1];
-  w66 = w40[2];
-  w58 = w40[3];
-  /* #521: @70 = sparsity_cast(@70) */
-  /* #522: @34 = mac(@24,@70,@4) */
-  casadi_copy(w04, 8, w34);
-  casadi_mtimes(w24, casadi_s5, (&w70), casadi_s9, w34, casadi_s3, w, 0);
-  /* #523: @40 = @34[:4] */
-  for (rr=w40, cs=w34+0; cs!=w34+4; cs+=1) *rr++ = *cs;
-  /* #524: @50 = (-@40) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) *rr++ = (- *cs++ );
-  /* #525: @50 = (@6?@50:0) */
-  for (i=0, rr=w50, cs=w50; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #526: @40 = (@11?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #527: @50 = (@50+@40) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #528: @70 = @50[0] */
-  for (rr=(&w70), cs=w50+0; cs!=w50+1; cs+=1) *rr++ = *cs;
-  /* #529: @64 = @50[1] */
-  for (rr=(&w64), cs=w50+1; cs!=w50+2; cs+=1) *rr++ = *cs;
-  /* #530: @61 = (-@64) */
-  w61 = (- w64 );
-  /* #531: @85 = @50[2] */
-  for (rr=(&w85), cs=w50+2; cs!=w50+3; cs+=1) *rr++ = *cs;
-  /* #532: @77 = (-@85) */
-  w77 = (- w85 );
-  /* #533: @76 = @50[3] */
-  for (rr=(&w76), cs=w50+3; cs!=w50+4; cs+=1) *rr++ = *cs;
-  /* #534: @65 = (-@76) */
-  w65 = (- w76 );
-  /* #535: @40 = vertcat(@70, @61, @77, @65) */
-  rr=w40;
-  *rr++ = w70;
-  *rr++ = w61;
-  *rr++ = w77;
-  *rr++ = w65;
-  /* #536: @51 = @40' */
-  casadi_copy(w40, 4, w51);
-  /* #537: @48 = mac(@45,@51,@16) */
-  casadi_copy(w16, 16, w48);
-  for (i=0, rr=w48; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w45+j, ct=w51+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #538: @87 = @50[1:4] */
-  for (rr=w87, cs=w50+1; cs!=w50+4; cs+=1) *rr++ = *cs;
-  /* #539: @61 = dot(@3, @87) */
-  w61 = casadi_dot(3, w03, w87);
-  /* #540: @61 = (@61/@12) */
-  w61 /= w12;
-  /* #541: @77 = (@55*@61) */
-  w77  = (w55*w61);
-  /* #542: @65 = (@39*@70) */
-  w65  = (w39*w70);
-  /* #543: @77 = (@77-@65) */
-  w77 -= w65;
-  /* #544: @77 = (2.*@77) */
-  w77 = (2.* w77 );
-  /* #545: @77 = (@2*@77) */
-  w77  = (w02*w77);
-  /* #546: @65 = (@8*@77) */
-  w65  = (w08*w77);
-  /* #547: @56 = (@7*@64) */
-  w56  = (w07*w64);
-  /* #548: @65 = (@65+@56) */
-  w65 += w56;
-  /* #549: @65 = (@65/@12) */
-  w65 /= w12;
-  /* #550: @56 = (@25*@61) */
-  w56  = (w25*w61);
-  /* #551: @65 = (@65-@56) */
-  w65 -= w56;
-  /* #552: @56 = (@26*@77) */
-  w56  = (w26*w77);
-  /* #553: @63 = (@7*@85) */
-  w63  = (w07*w85);
-  /* #554: @56 = (@56+@63) */
-  w56 += w63;
-  /* #555: @56 = (@56/@12) */
-  w56 /= w12;
-  /* #556: @63 = (@27*@61) */
-  w63  = (w27*w61);
-  /* #557: @56 = (@56-@63) */
-  w56 -= w63;
-  /* #558: @63 = (@28*@77) */
-  w63  = (w28*w77);
-  /* #559: @78 = (@7*@76) */
-  w78  = (w07*w76);
-  /* #560: @63 = (@63+@78) */
-  w63 += w78;
-  /* #561: @63 = (@63/@12) */
-  w63 /= w12;
-  /* #562: @78 = (@29*@61) */
-  w78  = (w29*w61);
-  /* #563: @63 = (@63-@78) */
-  w63 -= w78;
-  /* #564: @50 = mac(@17,@40,@13) */
-  casadi_copy(w13, 4, w50);
-  for (i=0, rr=w50; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w40+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #565: @78 = @34[4] */
-  for (rr=(&w78), cs=w34+4; cs!=w34+5; cs+=1) *rr++ = *cs;
-  /* #566: @75 = @34[5] */
-  for (rr=(&w75), cs=w34+5; cs!=w34+6; cs+=1) *rr++ = *cs;
-  /* #567: @86 = (-@75) */
-  w86 = (- w75 );
-  /* #568: @88 = @34[6] */
-  for (rr=(&w88), cs=w34+6; cs!=w34+7; cs+=1) *rr++ = *cs;
-  /* #569: @89 = (-@88) */
-  w89 = (- w88 );
-  /* #570: @93 = @34[7] */
-  for (rr=(&w93), cs=w34+7; cs!=w34+8; cs+=1) *rr++ = *cs;
-  /* #571: @94 = (-@93) */
-  w94 = (- w93 );
-  /* #572: @40 = horzcat(@78, @86, @89, @94) */
-  rr=w40;
-  *rr++ = w78;
-  *rr++ = w86;
-  *rr++ = w89;
-  *rr++ = w94;
-  /* #573: @40 = @40' */
-  /* #574: @51 = horzcat(@75, @78, @94, @88) */
-  rr=w51;
-  *rr++ = w75;
-  *rr++ = w78;
-  *rr++ = w94;
-  *rr++ = w88;
-  /* #575: @51 = @51' */
-  /* #576: @52 = horzcat(@88, @93, @78, @86) */
-  rr=w52;
-  *rr++ = w88;
-  *rr++ = w93;
-  *rr++ = w78;
-  *rr++ = w86;
-  /* #577: @52 = @52' */
-  /* #578: @79 = horzcat(@93, @89, @75, @78) */
-  rr=w79;
-  *rr++ = w93;
-  *rr++ = w89;
-  *rr++ = w75;
-  *rr++ = w78;
-  /* #579: @79 = @79' */
-  /* #580: @80 = horzcat(@40, @51, @52, @79) */
-  rr=w80;
-  for (i=0, cs=w40; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w51; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w52; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w79; i<4; ++i) *rr++ = *cs++;
-  /* #581: @49 = @80' */
-  for (i=0, rr=w49, cs=w80; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #582: @40 = mac(@49,@10,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w49+j, ct=w10+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #583: @50 = (@50+@40) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #584: @50 = (2.*@50) */
-  for (i=0, rr=w50, cs=w50; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #585: @93 = @50[1] */
-  for (rr=(&w93), cs=w50+1; cs!=w50+2; cs+=1) *rr++ = *cs;
-  /* #586: @93 = (@2*@93) */
-  w93  = (w02*w93);
-  /* #587: @89 = @50[2] */
-  for (rr=(&w89), cs=w50+2; cs!=w50+3; cs+=1) *rr++ = *cs;
-  /* #588: @89 = (@2*@89) */
-  w89  = (w02*w89);
-  /* #589: @75 = @50[3] */
-  for (rr=(&w75), cs=w50+3; cs!=w50+4; cs+=1) *rr++ = *cs;
-  /* #590: @75 = (@2*@75) */
-  w75  = (w02*w75);
-  /* #591: @41 = vertcat(@65, @56, @63, @93, @89, @75) */
-  rr=w41;
-  *rr++ = w65;
-  *rr++ = w56;
-  *rr++ = w63;
-  *rr++ = w93;
-  *rr++ = w89;
-  *rr++ = w75;
-  /* #592: @41 = @41' */
-  /* #593: @42 = mac(@41,@43,@1) */
-  casadi_copy(w01, 6, w42);
-  for (i=0, rr=w42; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w41+j, ct=wr43+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #594: @42 = @42' */
-  /* #595: @44 = mac(@41,@47,@1) */
-  casadi_copy(w01, 6, w44);
-  for (i=0, rr=w44; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w41+j, ct=w47+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #596: @44 = @44' */
-  /* #597: @42 = (@42+@44) */
-  for (i=0, rr=w42, cs=w44; i<6; ++i) (*rr++) += (*cs++);
-  /* #598: {@93, @89, @75, @78, @88, @86} = vertsplit(@42) */
-  w93 = w42[0];
-  w89 = w42[1];
-  w75 = w42[2];
-  w78 = w42[3];
-  w88 = w42[4];
-  w86 = w42[5];
-  /* #599: @86 = (@2*@86) */
-  w86  = (w02*w86);
-  /* #600: @50 = @13; (@50[3] += @86) */
-  casadi_copy(w13, 4, w50);
-  for (rr=w50+3, cs=(&w86); rr!=w50+4; rr+=1) *rr += *cs++;
-  /* #601: @88 = (@2*@88) */
-  w88  = (w02*w88);
-  /* #602: (@50[2] += @88) */
-  for (rr=w50+2, cs=(&w88); rr!=w50+3; rr+=1) *rr += *cs++;
-  /* #603: @78 = (@2*@78) */
-  w78  = (w02*w78);
-  /* #604: (@50[1] += @78) */
-  for (rr=w50+1, cs=(&w78); rr!=w50+2; rr+=1) *rr += *cs++;
-  /* #605: @50 = (2.*@50) */
-  for (i=0, rr=w50, cs=w50; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #606: @49 = mac(@50,@15,@16) */
-  casadi_copy(w16, 16, w49);
-  for (i=0, rr=w49; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w50+j, ct=w15+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #607: @48 = (@48+@49) */
-  for (i=0, rr=w48, cs=w49; i<16; ++i) (*rr++) += (*cs++);
-  /* #608: @49 = @48' */
-  for (i=0, rr=w49, cs=w48; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #609: {@40, @51, @52, @79} = horzsplit(@49) */
-  casadi_copy(w49, 4, w40);
-  casadi_copy(w49+4, 4, w51);
-  casadi_copy(w49+8, 4, w52);
-  casadi_copy(w49+12, 4, w79);
-  /* #610: @79 = @79' */
-  /* #611: {@78, @88, @86, @94} = horzsplit(@79) */
-  w78 = w79[0];
-  w88 = w79[1];
-  w86 = w79[2];
-  w94 = w79[3];
-  /* #612: @34 = @4; (@34[4] += @94) */
-  casadi_copy(w04, 8, w34);
-  for (rr=w34+4, cs=(&w94); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #613: (@34[5] += @86) */
-  for (rr=w34+5, cs=(&w86); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #614: @88 = (-@88) */
-  w88 = (- w88 );
-  /* #615: (@34[6] += @88) */
-  for (rr=w34+6, cs=(&w88); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #616: (@34[7] += @78) */
-  for (rr=w34+7, cs=(&w78); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #617: @52 = @52' */
-  /* #618: {@78, @88, @86, @94} = horzsplit(@52) */
-  w78 = w52[0];
-  w88 = w52[1];
-  w86 = w52[2];
-  w94 = w52[3];
-  /* #619: @94 = (-@94) */
-  w94 = (- w94 );
-  /* #620: (@34[5] += @94) */
-  for (rr=w34+5, cs=(&w94); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #621: (@34[4] += @86) */
-  for (rr=w34+4, cs=(&w86); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #622: (@34[7] += @88) */
-  for (rr=w34+7, cs=(&w88); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #623: (@34[6] += @78) */
-  for (rr=w34+6, cs=(&w78); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #624: @51 = @51' */
-  /* #625: {@78, @88, @86, @94} = horzsplit(@51) */
-  w78 = w51[0];
-  w88 = w51[1];
-  w86 = w51[2];
-  w94 = w51[3];
-  /* #626: (@34[6] += @94) */
-  for (rr=w34+6, cs=(&w94); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #627: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #628: (@34[7] += @86) */
-  for (rr=w34+7, cs=(&w86); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #629: (@34[4] += @88) */
-  for (rr=w34+4, cs=(&w88); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #630: (@34[5] += @78) */
-  for (rr=w34+5, cs=(&w78); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #631: @40 = @40' */
-  /* #632: {@78, @88, @86, @94} = horzsplit(@40) */
-  w78 = w40[0];
-  w88 = w40[1];
-  w86 = w40[2];
-  w94 = w40[3];
-  /* #633: @94 = (-@94) */
-  w94 = (- w94 );
-  /* #634: (@34[7] += @94) */
-  for (rr=w34+7, cs=(&w94); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #635: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #636: (@34[6] += @86) */
-  for (rr=w34+6, cs=(&w86); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #637: @88 = (-@88) */
-  w88 = (- w88 );
-  /* #638: (@34[5] += @88) */
-  for (rr=w34+5, cs=(&w88); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #639: (@34[4] += @78) */
-  for (rr=w34+4, cs=(&w78); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #640: @40 = mac(@21,@50,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w21+j, ct=w50+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #641: @50 = mac(@80,@45,@13) */
-  casadi_copy(w13, 4, w50);
-  for (i=0, rr=w50; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w80+j, ct=w45+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #642: @40 = (@40+@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++) += (*cs++);
-  /* #643: {@78, @88, @86, @94} = vertsplit(@40) */
-  w78 = w40[0];
-  w88 = w40[1];
-  w86 = w40[2];
-  w94 = w40[3];
-  /* #644: @94 = (-@94) */
-  w94 = (- w94 );
-  /* #645: @40 = @13; (@40[3] += @94) */
-  casadi_copy(w13, 4, w40);
-  for (rr=w40+3, cs=(&w94); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #646: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #647: (@40[2] += @86) */
-  for (rr=w40+2, cs=(&w86); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #648: @88 = (-@88) */
-  w88 = (- w88 );
-  /* #649: (@40[1] += @88) */
-  for (rr=w40+1, cs=(&w88); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #650: (@40[0] += @78) */
-  for (rr=w40+0, cs=(&w78); rr!=w40+1; rr+=1) *rr += *cs++;
-  /* #651: @78 = (@38*@77) */
-  w78  = (w38*w77);
-  /* #652: @88 = (@75/@12) */
-  w88  = (w75/w12);
-  /* #653: @86 = (@74*@61) */
-  w86  = (w74*w61);
-  /* #654: @88 = (@88-@86) */
-  w88 -= w86;
-  /* #655: @86 = (@7*@88) */
-  w86  = (w07*w88);
-  /* #656: @78 = (@78+@86) */
-  w78 += w86;
-  /* #657: (@40[3] += @78) */
-  for (rr=w40+3, cs=(&w78); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #658: @78 = (@30*@77) */
-  w78  = (w30*w77);
-  /* #659: @86 = (@89/@12) */
-  w86  = (w89/w12);
-  /* #660: @94 = (@81*@61) */
-  w94  = (w81*w61);
-  /* #661: @86 = (@86-@94) */
-  w86 -= w94;
-  /* #662: @94 = (@7*@86) */
-  w94  = (w07*w86);
-  /* #663: @78 = (@78+@94) */
-  w78 += w94;
-  /* #664: (@40[2] += @78) */
-  for (rr=w40+2, cs=(&w78); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #665: @77 = (@36*@77) */
-  w77  = (w36*w77);
-  /* #666: @78 = (@93/@12) */
-  w78  = (w93/w12);
-  /* #667: @94 = (@82*@61) */
-  w94  = (w82*w61);
-  /* #668: @78 = (@78-@94) */
-  w78 -= w94;
-  /* #669: @94 = (@7*@78) */
-  w94  = (w07*w78);
-  /* #670: @77 = (@77+@94) */
-  w77 += w94;
-  /* #671: (@40[1] += @77) */
-  for (rr=w40+1, cs=(&w77); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #672: @77 = (@61/@32) */
-  w77  = (w61/w32);
-  /* #673: @94 = (@84*@61) */
-  w94  = (w84*w61);
-  /* #674: @95 = (@9*@70) */
-  w95  = (w09*w70);
-  /* #675: @94 = (@94+@95) */
-  w94 += w95;
-  /* #676: @95 = (@83*@94) */
-  w95  = (w83*w94);
-  /* #677: @77 = (@77-@95) */
-  w77 -= w95;
-  /* #678: @77 = (@53*@77) */
-  w77  = (w53*w77);
-  /* #679: @76 = (@38*@76) */
-  w76  = (w38*w76);
-  /* #680: @88 = (@28*@88) */
-  w88  = (w28*w88);
-  /* #681: @76 = (@76+@88) */
-  w76 += w88;
-  /* #682: @76 = (@2*@76) */
-  w76  = (w02*w76);
-  /* #683: @85 = (@30*@85) */
-  w85  = (w30*w85);
-  /* #684: @86 = (@26*@86) */
-  w86  = (w26*w86);
-  /* #685: @85 = (@85+@86) */
-  w85 += w86;
-  /* #686: @85 = (@2*@85) */
-  w85  = (w02*w85);
-  /* #687: @76 = (@76+@85) */
-  w76 += w85;
-  /* #688: @64 = (@36*@64) */
-  w64  = (w36*w64);
-  /* #689: @78 = (@8*@78) */
-  w78  = (w08*w78);
-  /* #690: @64 = (@64+@78) */
-  w64 += w78;
-  /* #691: @64 = (@2*@64) */
-  w64  = (w02*w64);
-  /* #692: @76 = (@76+@64) */
-  w76 += w64;
-  /* #693: @76 = (2.*@76) */
-  w76 = (2.* w76 );
-  /* #694: @64 = (@39*@76) */
-  w64  = (w39*w76);
-  /* #695: @77 = (@77+@64) */
-  w77 += w64;
-  /* #696: @77 = (-@77) */
-  w77 = (- w77 );
-  /* #697: (@40[0] += @77) */
-  for (rr=w40+0, cs=(&w77); rr!=w40+1; rr+=1) *rr += *cs++;
-  /* #698: @63 = (@63/@12) */
-  w63 /= w12;
-  /* #699: @77 = (@62*@61) */
-  w77  = (w62*w61);
-  /* #700: @63 = (@63-@77) */
-  w63 -= w77;
-  /* #701: @63 = (@0*@63) */
-  w63  = (w00*w63);
-  /* #702: @75 = (@29*@75) */
-  w75  = (w29*w75);
-  /* #703: @63 = (@63+@75) */
-  w63 += w75;
-  /* #704: @63 = (-@63) */
-  w63 = (- w63 );
-  /* #705: @56 = (@56/@12) */
-  w56 /= w12;
-  /* #706: @75 = (@73*@61) */
-  w75  = (w73*w61);
-  /* #707: @56 = (@56-@75) */
-  w56 -= w75;
-  /* #708: @56 = (@37*@56) */
-  w56  = (w37*w56);
-  /* #709: @89 = (@27*@89) */
-  w89  = (w27*w89);
-  /* #710: @56 = (@56+@89) */
-  w56 += w89;
-  /* #711: @63 = (@63-@56) */
-  w63 -= w56;
-  /* #712: @65 = (@65/@12) */
-  w65 /= w12;
-  /* #713: @56 = (@59*@61) */
-  w56  = (w59*w61);
-  /* #714: @65 = (@65-@56) */
-  w65 -= w56;
-  /* #715: @65 = (@31*@65) */
-  w65  = (w31*w65);
-  /* #716: @93 = (@25*@93) */
-  w93  = (w25*w93);
-  /* #717: @65 = (@65+@93) */
-  w65 += w93;
-  /* #718: @63 = (@63-@65) */
-  w63 -= w65;
-  /* #719: @70 = (@70/@32) */
-  w70 /= w32;
-  /* #720: @94 = (@60*@94) */
-  w94  = (w60*w94);
-  /* #721: @70 = (@70-@94) */
-  w70 -= w94;
-  /* #722: @70 = (@53*@70) */
-  w70  = (w53*w70);
-  /* #723: @76 = (@55*@76) */
-  w76  = (w55*w76);
-  /* #724: @70 = (@70+@76) */
-  w70 += w76;
-  /* #725: @63 = (@63+@70) */
-  w63 += w70;
-  /* #726: @63 = (@63/@12) */
-  w63 /= w12;
-  /* #727: @61 = (@69*@61) */
-  w61  = (w69*w61);
-  /* #728: @63 = (@63-@61) */
-  w63 -= w61;
-  /* #729: @35 = (@3*@63) */
-  for (i=0, rr=w35, cr=w03; i<3; ++i) (*rr++)  = ((*cr++)*w63);
-  /* #730: @87 = (@54*@87) */
-  for (i=0, rr=w87, cs=w87; i<3; ++i) (*rr++)  = (w54*(*cs++));
-  /* #731: @35 = (@35+@87) */
-  for (i=0, rr=w35, cs=w87; i<3; ++i) (*rr++) += (*cs++);
-  /* #732: (@40[1:4] += @35) */
-  for (rr=w40+1, cs=w35; rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #733: @50 = (@11?@40:0) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #734: @40 = (-@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (- *cs++ );
-  /* #735: @40 = (@6?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #736: @50 = (@50+@40) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #737: (@34[:4] += @50) */
-  for (rr=w34+0, cs=w50; rr!=w34+4; rr+=1) *rr += *cs++;
-  /* #738: @5 = mac(@23,@34,@4) */
-  casadi_copy(w04, 8, w05);
-  for (i=0, rr=w05; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w23+j, ct=w34+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
-  /* #739: @57 = @33; (@57[:8] += @5) */
-  casadi_copy(w33, 14, w57);
-  for (rr=w57+0, cs=w05; rr!=w57+8; rr+=1) *rr += *cs++;
-  /* #740: {@63, @61, @70, @76, @94, @65, @93, @56, @89, @75, @77, @64, @78, @85} = vertsplit(@57) */
-  w63 = w57[0];
-  w61 = w57[1];
-  w70 = w57[2];
-  w76 = w57[3];
-  w94 = w57[4];
-  w65 = w57[5];
-  w93 = w57[6];
-  w56 = w57[7];
-  w89 = w57[8];
-  w75 = w57[9];
-  w77 = w57[10];
-  w64 = w57[11];
-  w78 = w57[12];
-  w85 = w57[13];
-  /* #741: @90 = vertcat(@67, @68, @66, @58, @63, @61, @70, @76, @94, @65, @93, @56, @89, @75, @77, @64, @78, @85) */
-  rr=w90;
-  *rr++ = w67;
-  *rr++ = w68;
-  *rr++ = w66;
-  *rr++ = w58;
-  *rr++ = w63;
-  *rr++ = w61;
-  *rr++ = w70;
-  *rr++ = w76;
-  *rr++ = w94;
-  *rr++ = w65;
-  *rr++ = w93;
-  *rr++ = w56;
-  *rr++ = w89;
-  *rr++ = w75;
-  *rr++ = w77;
-  *rr++ = w64;
-  *rr++ = w78;
-  *rr++ = w85;
-  /* #742: @91 = @90[:12] */
-  for (rr=w91, cs=w90+0; cs!=w90+12; cs+=1) *rr++ = *cs;
-  /* #743: (@71[4, 5, 6, 7, 24, 25, 26, 27, 28, 29, 30, 31] = @91) */
-  for (cii=casadi_s10, rr=w71, cs=w91; cii!=casadi_s10+12; ++cii, ++cs) rr[*cii] = *cs;
-  /* #744: (@71[1, 5, 9, 13, 17, 25, 33, 41, 49, 57, 65, 73] = @91) */
-  for (cii=casadi_s11, rr=w71, cs=w91; cii!=casadi_s11+12; ++cii, ++cs) rr[*cii] = *cs;
-  /* #745: @92 = ones(18x1,2nz) */
-  casadi_fill(w92, 2, 1.);
-  /* #746: {NULL, NULL, @67, NULL, NULL, NULL, @68, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@92) */
-  w67 = w92[0];
-  w68 = w92[1];
-  /* #747: @66 = vertcat(@72, @72, @67, @72) */
-  rr=(&w66);
-  *rr++ = w67;
-  /* #748: @66 = @66' */
-  /* #749: @50 = mac(@66,@20,@14) */
-  casadi_copy(w14, 4, w50);
-  casadi_mtimes((&w66), casadi_s12, wr20, casadi_s1, w50, casadi_s0, w, 0);
-  /* #750: @50 = @50' */
-  /* #751: @40 = mac(@66,@46,@14) */
-  casadi_copy(w14, 4, w40);
-  casadi_mtimes((&w66), casadi_s12, w46, casadi_s1, w40, casadi_s0, w, 0);
-  /* #752: @40 = @40' */
-  /* #753: @50 = (@50+@40) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #754: {@66, @67, @58, @63} = vertsplit(@50) */
-  w66 = w50[0];
-  w67 = w50[1];
-  w58 = w50[2];
-  w63 = w50[3];
-  /* #755: @68 = sparsity_cast(@68) */
-  /* #756: @5 = mac(@24,@68,@4) */
-  casadi_copy(w04, 8, w05);
-  casadi_mtimes(w24, casadi_s5, (&w68), casadi_s13, w05, casadi_s3, w, 0);
-  /* #757: @50 = @5[:4] */
-  for (rr=w50, cs=w05+0; cs!=w05+4; cs+=1) *rr++ = *cs;
-  /* #758: @40 = (-@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) *rr++ = (- *cs++ );
-  /* #759: @40 = (@6?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #760: @50 = (@11?@50:0) */
-  for (i=0, rr=w50, cs=w50; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #761: @40 = (@40+@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++) += (*cs++);
-  /* #762: @68 = @40[0] */
-  for (rr=(&w68), cs=w40+0; cs!=w40+1; cs+=1) *rr++ = *cs;
-  /* #763: @61 = @40[1] */
-  for (rr=(&w61), cs=w40+1; cs!=w40+2; cs+=1) *rr++ = *cs;
-  /* #764: @70 = (-@61) */
-  w70 = (- w61 );
-  /* #765: @76 = @40[2] */
-  for (rr=(&w76), cs=w40+2; cs!=w40+3; cs+=1) *rr++ = *cs;
-  /* #766: @94 = (-@76) */
-  w94 = (- w76 );
-  /* #767: @65 = @40[3] */
-  for (rr=(&w65), cs=w40+3; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #768: @93 = (-@65) */
-  w93 = (- w65 );
-  /* #769: @50 = vertcat(@68, @70, @94, @93) */
-  rr=w50;
-  *rr++ = w68;
-  *rr++ = w70;
-  *rr++ = w94;
-  *rr++ = w93;
-  /* #770: @51 = @50' */
-  casadi_copy(w50, 4, w51);
-  /* #771: @80 = mac(@45,@51,@16) */
-  casadi_copy(w16, 16, w80);
-  for (i=0, rr=w80; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w45+j, ct=w51+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #772: @35 = @40[1:4] */
-  for (rr=w35, cs=w40+1; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #773: @70 = dot(@3, @35) */
-  w70 = casadi_dot(3, w03, w35);
-  /* #774: @70 = (@70/@12) */
-  w70 /= w12;
-  /* #775: @94 = (@55*@70) */
-  w94  = (w55*w70);
-  /* #776: @93 = (@39*@68) */
-  w93  = (w39*w68);
-  /* #777: @94 = (@94-@93) */
-  w94 -= w93;
-  /* #778: @94 = (2.*@94) */
-  w94 = (2.* w94 );
-  /* #779: @94 = (@2*@94) */
-  w94  = (w02*w94);
-  /* #780: @93 = (@8*@94) */
-  w93  = (w08*w94);
-  /* #781: @56 = (@7*@61) */
-  w56  = (w07*w61);
-  /* #782: @93 = (@93+@56) */
-  w93 += w56;
-  /* #783: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #784: @56 = (@25*@70) */
-  w56  = (w25*w70);
-  /* #785: @93 = (@93-@56) */
-  w93 -= w56;
-  /* #786: @56 = (@26*@94) */
-  w56  = (w26*w94);
-  /* #787: @89 = (@7*@76) */
-  w89  = (w07*w76);
-  /* #788: @56 = (@56+@89) */
-  w56 += w89;
-  /* #789: @56 = (@56/@12) */
-  w56 /= w12;
-  /* #790: @89 = (@27*@70) */
-  w89  = (w27*w70);
-  /* #791: @56 = (@56-@89) */
-  w56 -= w89;
-  /* #792: @89 = (@28*@94) */
-  w89  = (w28*w94);
-  /* #793: @75 = (@7*@65) */
-  w75  = (w07*w65);
-  /* #794: @89 = (@89+@75) */
-  w89 += w75;
-  /* #795: @89 = (@89/@12) */
-  w89 /= w12;
-  /* #796: @75 = (@29*@70) */
-  w75  = (w29*w70);
-  /* #797: @89 = (@89-@75) */
-  w89 -= w75;
-  /* #798: @40 = mac(@17,@50,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w50+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #799: @75 = @5[4] */
-  for (rr=(&w75), cs=w05+4; cs!=w05+5; cs+=1) *rr++ = *cs;
-  /* #800: @77 = @5[5] */
-  for (rr=(&w77), cs=w05+5; cs!=w05+6; cs+=1) *rr++ = *cs;
-  /* #801: @64 = (-@77) */
-  w64 = (- w77 );
-  /* #802: @78 = @5[6] */
-  for (rr=(&w78), cs=w05+6; cs!=w05+7; cs+=1) *rr++ = *cs;
-  /* #803: @85 = (-@78) */
-  w85 = (- w78 );
-  /* #804: @86 = @5[7] */
-  for (rr=(&w86), cs=w05+7; cs!=w05+8; cs+=1) *rr++ = *cs;
-  /* #805: @88 = (-@86) */
-  w88 = (- w86 );
-  /* #806: @50 = horzcat(@75, @64, @85, @88) */
-  rr=w50;
-  *rr++ = w75;
-  *rr++ = w64;
-  *rr++ = w85;
-  *rr++ = w88;
-  /* #807: @50 = @50' */
-  /* #808: @51 = horzcat(@77, @75, @88, @78) */
-  rr=w51;
-  *rr++ = w77;
-  *rr++ = w75;
-  *rr++ = w88;
-  *rr++ = w78;
-  /* #809: @51 = @51' */
-  /* #810: @52 = horzcat(@78, @86, @75, @64) */
-  rr=w52;
-  *rr++ = w78;
-  *rr++ = w86;
-  *rr++ = w75;
-  *rr++ = w64;
-  /* #811: @52 = @52' */
-  /* #812: @79 = horzcat(@86, @85, @77, @75) */
-  rr=w79;
-  *rr++ = w86;
-  *rr++ = w85;
-  *rr++ = w77;
-  *rr++ = w75;
-  /* #813: @79 = @79' */
-  /* #814: @49 = horzcat(@50, @51, @52, @79) */
-  rr=w49;
-  for (i=0, cs=w50; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w51; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w52; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w79; i<4; ++i) *rr++ = *cs++;
-  /* #815: @48 = @49' */
-  for (i=0, rr=w48, cs=w49; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #816: @50 = mac(@48,@10,@13) */
-  casadi_copy(w13, 4, w50);
-  for (i=0, rr=w50; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w48+j, ct=w10+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #817: @40 = (@40+@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++) += (*cs++);
-  /* #818: @40 = (2.*@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #819: @86 = @40[1] */
-  for (rr=(&w86), cs=w40+1; cs!=w40+2; cs+=1) *rr++ = *cs;
-  /* #820: @86 = (@2*@86) */
-  w86  = (w02*w86);
-  /* #821: @85 = @40[2] */
-  for (rr=(&w85), cs=w40+2; cs!=w40+3; cs+=1) *rr++ = *cs;
-  /* #822: @85 = (@2*@85) */
-  w85  = (w02*w85);
-  /* #823: @77 = @40[3] */
-  for (rr=(&w77), cs=w40+3; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #824: @77 = (@2*@77) */
-  w77  = (w02*w77);
-  /* #825: @42 = vertcat(@93, @56, @89, @86, @85, @77) */
-  rr=w42;
-  *rr++ = w93;
-  *rr++ = w56;
-  *rr++ = w89;
-  *rr++ = w86;
-  *rr++ = w85;
-  *rr++ = w77;
-  /* #826: @42 = @42' */
-  /* #827: @44 = mac(@42,@43,@1) */
-  casadi_copy(w01, 6, w44);
-  for (i=0, rr=w44; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w42+j, ct=wr43+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #828: @44 = @44' */
-  /* #829: @41 = mac(@42,@47,@1) */
-  casadi_copy(w01, 6, w41);
-  for (i=0, rr=w41; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w42+j, ct=w47+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #830: @41 = @41' */
-  /* #831: @44 = (@44+@41) */
-  for (i=0, rr=w44, cs=w41; i<6; ++i) (*rr++) += (*cs++);
-  /* #832: {@86, @85, @77, @75, @78, @64} = vertsplit(@44) */
-  w86 = w44[0];
-  w85 = w44[1];
-  w77 = w44[2];
-  w75 = w44[3];
-  w78 = w44[4];
-  w64 = w44[5];
-  /* #833: @64 = (@2*@64) */
-  w64  = (w02*w64);
-  /* #834: @40 = @13; (@40[3] += @64) */
-  casadi_copy(w13, 4, w40);
-  for (rr=w40+3, cs=(&w64); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #835: @78 = (@2*@78) */
-  w78  = (w02*w78);
-  /* #836: (@40[2] += @78) */
-  for (rr=w40+2, cs=(&w78); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #837: @75 = (@2*@75) */
-  w75  = (w02*w75);
-  /* #838: (@40[1] += @75) */
-  for (rr=w40+1, cs=(&w75); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #839: @40 = (2.*@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #840: @48 = mac(@40,@15,@16) */
-  casadi_copy(w16, 16, w48);
-  for (i=0, rr=w48; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w40+j, ct=w15+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #841: @80 = (@80+@48) */
-  for (i=0, rr=w80, cs=w48; i<16; ++i) (*rr++) += (*cs++);
-  /* #842: @48 = @80' */
-  for (i=0, rr=w48, cs=w80; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #843: {@50, @51, @52, @79} = horzsplit(@48) */
-  casadi_copy(w48, 4, w50);
-  casadi_copy(w48+4, 4, w51);
-  casadi_copy(w48+8, 4, w52);
-  casadi_copy(w48+12, 4, w79);
-  /* #844: @79 = @79' */
-  /* #845: {@75, @78, @64, @88} = horzsplit(@79) */
-  w75 = w79[0];
-  w78 = w79[1];
-  w64 = w79[2];
-  w88 = w79[3];
-  /* #846: @5 = @4; (@5[4] += @88) */
-  casadi_copy(w04, 8, w05);
-  for (rr=w05+4, cs=(&w88); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #847: (@5[5] += @64) */
-  for (rr=w05+5, cs=(&w64); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #848: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #849: (@5[6] += @78) */
-  for (rr=w05+6, cs=(&w78); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #850: (@5[7] += @75) */
-  for (rr=w05+7, cs=(&w75); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #851: @52 = @52' */
-  /* #852: {@75, @78, @64, @88} = horzsplit(@52) */
-  w75 = w52[0];
-  w78 = w52[1];
-  w64 = w52[2];
-  w88 = w52[3];
-  /* #853: @88 = (-@88) */
-  w88 = (- w88 );
-  /* #854: (@5[5] += @88) */
-  for (rr=w05+5, cs=(&w88); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #855: (@5[4] += @64) */
-  for (rr=w05+4, cs=(&w64); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #856: (@5[7] += @78) */
-  for (rr=w05+7, cs=(&w78); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #857: (@5[6] += @75) */
-  for (rr=w05+6, cs=(&w75); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #858: @51 = @51' */
-  /* #859: {@75, @78, @64, @88} = horzsplit(@51) */
-  w75 = w51[0];
-  w78 = w51[1];
-  w64 = w51[2];
-  w88 = w51[3];
-  /* #860: (@5[6] += @88) */
-  for (rr=w05+6, cs=(&w88); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #861: @64 = (-@64) */
-  w64 = (- w64 );
-  /* #862: (@5[7] += @64) */
-  for (rr=w05+7, cs=(&w64); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #863: (@5[4] += @78) */
-  for (rr=w05+4, cs=(&w78); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #864: (@5[5] += @75) */
-  for (rr=w05+5, cs=(&w75); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #865: @50 = @50' */
-  /* #866: {@75, @78, @64, @88} = horzsplit(@50) */
-  w75 = w50[0];
-  w78 = w50[1];
-  w64 = w50[2];
-  w88 = w50[3];
-  /* #867: @88 = (-@88) */
-  w88 = (- w88 );
-  /* #868: (@5[7] += @88) */
-  for (rr=w05+7, cs=(&w88); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #869: @64 = (-@64) */
-  w64 = (- w64 );
-  /* #870: (@5[6] += @64) */
-  for (rr=w05+6, cs=(&w64); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #871: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #872: (@5[5] += @78) */
-  for (rr=w05+5, cs=(&w78); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #873: (@5[4] += @75) */
-  for (rr=w05+4, cs=(&w75); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #874: @50 = mac(@21,@40,@13) */
-  casadi_copy(w13, 4, w50);
-  for (i=0, rr=w50; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w21+j, ct=w40+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #875: @40 = mac(@49,@45,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w49+j, ct=w45+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #876: @50 = (@50+@40) */
-  for (i=0, rr=w50, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #877: {@75, @78, @64, @88} = vertsplit(@50) */
-  w75 = w50[0];
-  w78 = w50[1];
-  w64 = w50[2];
-  w88 = w50[3];
-  /* #878: @88 = (-@88) */
-  w88 = (- w88 );
-  /* #879: @50 = @13; (@50[3] += @88) */
-  casadi_copy(w13, 4, w50);
-  for (rr=w50+3, cs=(&w88); rr!=w50+4; rr+=1) *rr += *cs++;
-  /* #880: @64 = (-@64) */
-  w64 = (- w64 );
-  /* #881: (@50[2] += @64) */
-  for (rr=w50+2, cs=(&w64); rr!=w50+3; rr+=1) *rr += *cs++;
-  /* #882: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #883: (@50[1] += @78) */
-  for (rr=w50+1, cs=(&w78); rr!=w50+2; rr+=1) *rr += *cs++;
-  /* #884: (@50[0] += @75) */
-  for (rr=w50+0, cs=(&w75); rr!=w50+1; rr+=1) *rr += *cs++;
-  /* #885: @75 = (@38*@94) */
-  w75  = (w38*w94);
-  /* #886: @78 = (@77/@12) */
-  w78  = (w77/w12);
-  /* #887: @64 = (@74*@70) */
-  w64  = (w74*w70);
-  /* #888: @78 = (@78-@64) */
-  w78 -= w64;
-  /* #889: @64 = (@7*@78) */
-  w64  = (w07*w78);
-  /* #890: @75 = (@75+@64) */
-  w75 += w64;
-  /* #891: (@50[3] += @75) */
-  for (rr=w50+3, cs=(&w75); rr!=w50+4; rr+=1) *rr += *cs++;
-  /* #892: @75 = (@30*@94) */
-  w75  = (w30*w94);
-  /* #893: @64 = (@85/@12) */
-  w64  = (w85/w12);
-  /* #894: @88 = (@81*@70) */
-  w88  = (w81*w70);
-  /* #895: @64 = (@64-@88) */
-  w64 -= w88;
-  /* #896: @88 = (@7*@64) */
-  w88  = (w07*w64);
-  /* #897: @75 = (@75+@88) */
-  w75 += w88;
-  /* #898: (@50[2] += @75) */
-  for (rr=w50+2, cs=(&w75); rr!=w50+3; rr+=1) *rr += *cs++;
-  /* #899: @94 = (@36*@94) */
-  w94  = (w36*w94);
-  /* #900: @75 = (@86/@12) */
-  w75  = (w86/w12);
-  /* #901: @88 = (@82*@70) */
-  w88  = (w82*w70);
-  /* #902: @75 = (@75-@88) */
-  w75 -= w88;
-  /* #903: @88 = (@7*@75) */
-  w88  = (w07*w75);
-  /* #904: @94 = (@94+@88) */
-  w94 += w88;
-  /* #905: (@50[1] += @94) */
-  for (rr=w50+1, cs=(&w94); rr!=w50+2; rr+=1) *rr += *cs++;
-  /* #906: @94 = (@70/@32) */
-  w94  = (w70/w32);
-  /* #907: @88 = (@84*@70) */
-  w88  = (w84*w70);
-  /* #908: @95 = (@9*@68) */
-  w95  = (w09*w68);
-  /* #909: @88 = (@88+@95) */
-  w88 += w95;
-  /* #910: @95 = (@83*@88) */
-  w95  = (w83*w88);
-  /* #911: @94 = (@94-@95) */
-  w94 -= w95;
-  /* #912: @94 = (@53*@94) */
-  w94  = (w53*w94);
-  /* #913: @65 = (@38*@65) */
-  w65  = (w38*w65);
-  /* #914: @78 = (@28*@78) */
-  w78  = (w28*w78);
-  /* #915: @65 = (@65+@78) */
-  w65 += w78;
-  /* #916: @65 = (@2*@65) */
-  w65  = (w02*w65);
-  /* #917: @76 = (@30*@76) */
-  w76  = (w30*w76);
-  /* #918: @64 = (@26*@64) */
-  w64  = (w26*w64);
-  /* #919: @76 = (@76+@64) */
-  w76 += w64;
-  /* #920: @76 = (@2*@76) */
-  w76  = (w02*w76);
-  /* #921: @65 = (@65+@76) */
-  w65 += w76;
-  /* #922: @61 = (@36*@61) */
-  w61  = (w36*w61);
-  /* #923: @75 = (@8*@75) */
-  w75  = (w08*w75);
-  /* #924: @61 = (@61+@75) */
-  w61 += w75;
-  /* #925: @61 = (@2*@61) */
-  w61  = (w02*w61);
-  /* #926: @65 = (@65+@61) */
-  w65 += w61;
-  /* #927: @65 = (2.*@65) */
-  w65 = (2.* w65 );
-  /* #928: @61 = (@39*@65) */
-  w61  = (w39*w65);
-  /* #929: @94 = (@94+@61) */
-  w94 += w61;
-  /* #930: @94 = (-@94) */
-  w94 = (- w94 );
-  /* #931: (@50[0] += @94) */
-  for (rr=w50+0, cs=(&w94); rr!=w50+1; rr+=1) *rr += *cs++;
-  /* #932: @89 = (@89/@12) */
-  w89 /= w12;
-  /* #933: @94 = (@62*@70) */
-  w94  = (w62*w70);
-  /* #934: @89 = (@89-@94) */
-  w89 -= w94;
-  /* #935: @89 = (@0*@89) */
-  w89  = (w00*w89);
-  /* #936: @77 = (@29*@77) */
-  w77  = (w29*w77);
-  /* #937: @89 = (@89+@77) */
-  w89 += w77;
-  /* #938: @89 = (-@89) */
-  w89 = (- w89 );
-  /* #939: @56 = (@56/@12) */
-  w56 /= w12;
-  /* #940: @77 = (@73*@70) */
-  w77  = (w73*w70);
-  /* #941: @56 = (@56-@77) */
-  w56 -= w77;
-  /* #942: @56 = (@37*@56) */
-  w56  = (w37*w56);
-  /* #943: @85 = (@27*@85) */
-  w85  = (w27*w85);
-  /* #944: @56 = (@56+@85) */
-  w56 += w85;
-  /* #945: @89 = (@89-@56) */
-  w89 -= w56;
-  /* #946: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #947: @56 = (@59*@70) */
-  w56  = (w59*w70);
-  /* #948: @93 = (@93-@56) */
-  w93 -= w56;
-  /* #949: @93 = (@31*@93) */
-  w93  = (w31*w93);
-  /* #950: @86 = (@25*@86) */
-  w86  = (w25*w86);
-  /* #951: @93 = (@93+@86) */
-  w93 += w86;
-  /* #952: @89 = (@89-@93) */
-  w89 -= w93;
-  /* #953: @68 = (@68/@32) */
-  w68 /= w32;
-  /* #954: @88 = (@60*@88) */
-  w88  = (w60*w88);
-  /* #955: @68 = (@68-@88) */
-  w68 -= w88;
-  /* #956: @68 = (@53*@68) */
-  w68  = (w53*w68);
-  /* #957: @65 = (@55*@65) */
-  w65  = (w55*w65);
-  /* #958: @68 = (@68+@65) */
-  w68 += w65;
-  /* #959: @89 = (@89+@68) */
-  w89 += w68;
-  /* #960: @89 = (@89/@12) */
-  w89 /= w12;
-  /* #961: @70 = (@69*@70) */
-  w70  = (w69*w70);
-  /* #962: @89 = (@89-@70) */
-  w89 -= w70;
-  /* #963: @87 = (@3*@89) */
-  for (i=0, rr=w87, cr=w03; i<3; ++i) (*rr++)  = ((*cr++)*w89);
-  /* #964: @35 = (@54*@35) */
-  for (i=0, rr=w35, cs=w35; i<3; ++i) (*rr++)  = (w54*(*cs++));
-  /* #965: @87 = (@87+@35) */
-  for (i=0, rr=w87, cs=w35; i<3; ++i) (*rr++) += (*cs++);
-  /* #966: (@50[1:4] += @87) */
-  for (rr=w50+1, cs=w87; rr!=w50+4; rr+=1) *rr += *cs++;
-  /* #967: @40 = (@11?@50:0) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #968: @50 = (-@50) */
-  for (i=0, rr=w50, cs=w50; i<4; ++i) *rr++ = (- *cs++ );
-  /* #969: @50 = (@6?@50:0) */
-  for (i=0, rr=w50, cs=w50; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #970: @40 = (@40+@50) */
-  for (i=0, rr=w40, cs=w50; i<4; ++i) (*rr++) += (*cs++);
-  /* #971: (@5[:4] += @40) */
-  for (rr=w05+0, cs=w40; rr!=w05+4; rr+=1) *rr += *cs++;
-  /* #972: @34 = mac(@23,@5,@4) */
-  casadi_copy(w04, 8, w34);
-  for (i=0, rr=w34; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w23+j, ct=w05+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
-  /* #973: @57 = @33; (@57[:8] += @34) */
-  casadi_copy(w33, 14, w57);
-  for (rr=w57+0, cs=w34; rr!=w57+8; rr+=1) *rr += *cs++;
-  /* #974: {@89, @70, @68, @65, @88, @93, @86, @56, @85, @77, @94, @61, @75, @76} = vertsplit(@57) */
-  w89 = w57[0];
-  w70 = w57[1];
-  w68 = w57[2];
-  w65 = w57[3];
-  w88 = w57[4];
-  w93 = w57[5];
-  w86 = w57[6];
-  w56 = w57[7];
-  w85 = w57[8];
-  w77 = w57[9];
-  w94 = w57[10];
-  w61 = w57[11];
-  w75 = w57[12];
-  w76 = w57[13];
-  /* #975: @90 = vertcat(@66, @67, @58, @63, @89, @70, @68, @65, @88, @93, @86, @56, @85, @77, @94, @61, @75, @76) */
-  rr=w90;
-  *rr++ = w66;
-  *rr++ = w67;
-  *rr++ = w58;
-  *rr++ = w63;
-  *rr++ = w89;
-  *rr++ = w70;
-  *rr++ = w68;
-  *rr++ = w65;
-  *rr++ = w88;
-  *rr++ = w93;
-  *rr++ = w86;
-  *rr++ = w56;
-  *rr++ = w85;
-  *rr++ = w77;
-  *rr++ = w94;
-  *rr++ = w61;
-  *rr++ = w75;
-  *rr++ = w76;
-  /* #976: @91 = @90[:12] */
-  for (rr=w91, cs=w90+0; cs!=w90+12; cs+=1) *rr++ = *cs;
-  /* #977: (@71[8, 9, 10, 11, 32, 33, 34, 35, 36, 37, 38, 39] = @91) */
-  for (cii=casadi_s14, rr=w71, cs=w91; cii!=casadi_s14+12; ++cii, ++cs) rr[*cii] = *cs;
-  /* #978: (@71[2, 6, 10, 14, 18, 26, 34, 42, 50, 58, 66, 74] = @91) */
-  for (cii=casadi_s15, rr=w71, cs=w91; cii!=casadi_s15+12; ++cii, ++cs) rr[*cii] = *cs;
-  /* #979: @92 = ones(18x1,2nz) */
-  casadi_fill(w92, 2, 1.);
-  /* #980: {NULL, NULL, NULL, @66, NULL, NULL, NULL, @67, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@92) */
-  w66 = w92[0];
-  w67 = w92[1];
-  /* #981: @58 = vertcat(@72, @72, @72, @66) */
-  rr=(&w58);
-  *rr++ = w66;
-  /* #982: @58 = @58' */
-  /* #983: @40 = mac(@58,@20,@14) */
-  casadi_copy(w14, 4, w40);
-  casadi_mtimes((&w58), casadi_s16, wr20, casadi_s1, w40, casadi_s0, w, 0);
-  /* #984: @40 = @40' */
-  /* #985: @14 = mac(@58,@46,@14) */
-  casadi_mtimes((&w58), casadi_s16, w46, casadi_s1, w14, casadi_s0, w, 0);
-  /* #986: @14 = @14' */
-  /* #987: @40 = (@40+@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #988: {@58, @66, @63, @89} = vertsplit(@40) */
-  w58 = w40[0];
-  w66 = w40[1];
-  w63 = w40[2];
-  w89 = w40[3];
-  /* #989: @67 = sparsity_cast(@67) */
-  /* #990: @34 = mac(@24,@67,@4) */
-  casadi_copy(w04, 8, w34);
-  casadi_mtimes(w24, casadi_s5, (&w67), casadi_s17, w34, casadi_s3, w, 0);
-  /* #991: @40 = @34[:4] */
-  for (rr=w40, cs=w34+0; cs!=w34+4; cs+=1) *rr++ = *cs;
-  /* #992: @14 = (-@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) *rr++ = (- *cs++ );
-  /* #993: @14 = (@6?@14:0) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #994: @40 = (@11?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #995: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #996: @67 = @14[0] */
-  for (rr=(&w67), cs=w14+0; cs!=w14+1; cs+=1) *rr++ = *cs;
-  /* #997: @70 = @14[1] */
-  for (rr=(&w70), cs=w14+1; cs!=w14+2; cs+=1) *rr++ = *cs;
-  /* #998: @68 = (-@70) */
-  w68 = (- w70 );
-  /* #999: @65 = @14[2] */
-  for (rr=(&w65), cs=w14+2; cs!=w14+3; cs+=1) *rr++ = *cs;
-  /* #1000: @88 = (-@65) */
-  w88 = (- w65 );
-  /* #1001: @93 = @14[3] */
-  for (rr=(&w93), cs=w14+3; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #1002: @86 = (-@93) */
-  w86 = (- w93 );
-  /* #1003: @40 = vertcat(@67, @68, @88, @86) */
-  rr=w40;
-  *rr++ = w67;
-  *rr++ = w68;
-  *rr++ = w88;
-  *rr++ = w86;
-  /* #1004: @50 = @40' */
-  casadi_copy(w40, 4, w50);
-  /* #1005: @46 = mac(@45,@50,@16) */
-  casadi_copy(w16, 16, w46);
-  for (i=0, rr=w46; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w45+j, ct=w50+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1006: @87 = @14[1:4] */
-  for (rr=w87, cs=w14+1; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #1007: @68 = dot(@3, @87) */
-  w68 = casadi_dot(3, w03, w87);
-  /* #1008: @68 = (@68/@12) */
-  w68 /= w12;
-  /* #1009: @88 = (@55*@68) */
-  w88  = (w55*w68);
-  /* #1010: @86 = (@39*@67) */
-  w86  = (w39*w67);
-  /* #1011: @88 = (@88-@86) */
-  w88 -= w86;
-  /* #1012: @88 = (2.*@88) */
-  w88 = (2.* w88 );
-  /* #1013: @88 = (@2*@88) */
-  w88  = (w02*w88);
-  /* #1014: @86 = (@8*@88) */
-  w86  = (w08*w88);
-  /* #1015: @56 = (@7*@70) */
-  w56  = (w07*w70);
-  /* #1016: @86 = (@86+@56) */
-  w86 += w56;
-  /* #1017: @86 = (@86/@12) */
-  w86 /= w12;
-  /* #1018: @56 = (@25*@68) */
-  w56  = (w25*w68);
-  /* #1019: @86 = (@86-@56) */
-  w86 -= w56;
-  /* #1020: @56 = (@26*@88) */
-  w56  = (w26*w88);
-  /* #1021: @85 = (@7*@65) */
-  w85  = (w07*w65);
-  /* #1022: @56 = (@56+@85) */
-  w56 += w85;
-  /* #1023: @56 = (@56/@12) */
-  w56 /= w12;
-  /* #1024: @85 = (@27*@68) */
-  w85  = (w27*w68);
-  /* #1025: @56 = (@56-@85) */
-  w56 -= w85;
-  /* #1026: @85 = (@28*@88) */
-  w85  = (w28*w88);
-  /* #1027: @77 = (@7*@93) */
-  w77  = (w07*w93);
-  /* #1028: @85 = (@85+@77) */
-  w85 += w77;
-  /* #1029: @85 = (@85/@12) */
-  w85 /= w12;
-  /* #1030: @77 = (@29*@68) */
-  w77  = (w29*w68);
-  /* #1031: @85 = (@85-@77) */
-  w85 -= w77;
-  /* #1032: @14 = mac(@17,@40,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w40+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1033: @77 = @34[4] */
-  for (rr=(&w77), cs=w34+4; cs!=w34+5; cs+=1) *rr++ = *cs;
-  /* #1034: @94 = @34[5] */
-  for (rr=(&w94), cs=w34+5; cs!=w34+6; cs+=1) *rr++ = *cs;
-  /* #1035: @61 = (-@94) */
-  w61 = (- w94 );
-  /* #1036: @75 = @34[6] */
-  for (rr=(&w75), cs=w34+6; cs!=w34+7; cs+=1) *rr++ = *cs;
-  /* #1037: @76 = (-@75) */
-  w76 = (- w75 );
-  /* #1038: @64 = @34[7] */
-  for (rr=(&w64), cs=w34+7; cs!=w34+8; cs+=1) *rr++ = *cs;
-  /* #1039: @78 = (-@64) */
-  w78 = (- w64 );
-  /* #1040: @40 = horzcat(@77, @61, @76, @78) */
-  rr=w40;
-  *rr++ = w77;
-  *rr++ = w61;
-  *rr++ = w76;
-  *rr++ = w78;
-  /* #1041: @40 = @40' */
-  /* #1042: @50 = horzcat(@94, @77, @78, @75) */
-  rr=w50;
-  *rr++ = w94;
-  *rr++ = w77;
-  *rr++ = w78;
-  *rr++ = w75;
-  /* #1043: @50 = @50' */
-  /* #1044: @51 = horzcat(@75, @64, @77, @61) */
-  rr=w51;
-  *rr++ = w75;
-  *rr++ = w64;
-  *rr++ = w77;
-  *rr++ = w61;
-  /* #1045: @51 = @51' */
-  /* #1046: @52 = horzcat(@64, @76, @94, @77) */
-  rr=w52;
-  *rr++ = w64;
-  *rr++ = w76;
-  *rr++ = w94;
-  *rr++ = w77;
-  /* #1047: @52 = @52' */
-  /* #1048: @20 = horzcat(@40, @50, @51, @52) */
-  rr=w20;
-  for (i=0, cs=w40; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w50; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w51; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w52; i<4; ++i) *rr++ = *cs++;
-  /* #1049: @49 = @20' */
-  for (i=0, rr=w49, cs=w20; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1050: @40 = mac(@49,@10,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w49+j, ct=w10+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1051: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #1052: @14 = (2.*@14) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1053: @64 = @14[1] */
-  for (rr=(&w64), cs=w14+1; cs!=w14+2; cs+=1) *rr++ = *cs;
-  /* #1054: @64 = (@2*@64) */
-  w64  = (w02*w64);
-  /* #1055: @76 = @14[2] */
-  for (rr=(&w76), cs=w14+2; cs!=w14+3; cs+=1) *rr++ = *cs;
-  /* #1056: @76 = (@2*@76) */
-  w76  = (w02*w76);
-  /* #1057: @94 = @14[3] */
-  for (rr=(&w94), cs=w14+3; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #1058: @94 = (@2*@94) */
-  w94  = (w02*w94);
-  /* #1059: @44 = vertcat(@86, @56, @85, @64, @76, @94) */
-  rr=w44;
-  *rr++ = w86;
-  *rr++ = w56;
-  *rr++ = w85;
-  *rr++ = w64;
-  *rr++ = w76;
-  *rr++ = w94;
-  /* #1060: @44 = @44' */
-  /* #1061: @41 = mac(@44,@43,@1) */
-  casadi_copy(w01, 6, w41);
-  for (i=0, rr=w41; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w44+j, ct=wr43+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1062: @41 = @41' */
-  /* #1063: @42 = mac(@44,@47,@1) */
-  casadi_copy(w01, 6, w42);
-  for (i=0, rr=w42; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w44+j, ct=w47+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1064: @42 = @42' */
-  /* #1065: @41 = (@41+@42) */
-  for (i=0, rr=w41, cs=w42; i<6; ++i) (*rr++) += (*cs++);
-  /* #1066: {@64, @76, @94, @77, @75, @61} = vertsplit(@41) */
-  w64 = w41[0];
-  w76 = w41[1];
-  w94 = w41[2];
-  w77 = w41[3];
-  w75 = w41[4];
-  w61 = w41[5];
-  /* #1067: @61 = (@2*@61) */
-  w61  = (w02*w61);
-  /* #1068: @14 = @13; (@14[3] += @61) */
-  casadi_copy(w13, 4, w14);
-  for (rr=w14+3, cs=(&w61); rr!=w14+4; rr+=1) *rr += *cs++;
-  /* #1069: @75 = (@2*@75) */
-  w75  = (w02*w75);
-  /* #1070: (@14[2] += @75) */
-  for (rr=w14+2, cs=(&w75); rr!=w14+3; rr+=1) *rr += *cs++;
-  /* #1071: @77 = (@2*@77) */
-  w77  = (w02*w77);
-  /* #1072: (@14[1] += @77) */
-  for (rr=w14+1, cs=(&w77); rr!=w14+2; rr+=1) *rr += *cs++;
-  /* #1073: @14 = (2.*@14) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1074: @49 = mac(@14,@15,@16) */
-  casadi_copy(w16, 16, w49);
-  for (i=0, rr=w49; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w14+j, ct=w15+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1075: @46 = (@46+@49) */
-  for (i=0, rr=w46, cs=w49; i<16; ++i) (*rr++) += (*cs++);
-  /* #1076: @49 = @46' */
-  for (i=0, rr=w49, cs=w46; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1077: {@40, @50, @51, @52} = horzsplit(@49) */
-  casadi_copy(w49, 4, w40);
-  casadi_copy(w49+4, 4, w50);
-  casadi_copy(w49+8, 4, w51);
-  casadi_copy(w49+12, 4, w52);
-  /* #1078: @52 = @52' */
-  /* #1079: {@77, @75, @61, @78} = horzsplit(@52) */
-  w77 = w52[0];
-  w75 = w52[1];
-  w61 = w52[2];
-  w78 = w52[3];
-  /* #1080: @34 = @4; (@34[4] += @78) */
-  casadi_copy(w04, 8, w34);
-  for (rr=w34+4, cs=(&w78); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1081: (@34[5] += @61) */
-  for (rr=w34+5, cs=(&w61); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1082: @75 = (-@75) */
-  w75 = (- w75 );
-  /* #1083: (@34[6] += @75) */
-  for (rr=w34+6, cs=(&w75); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1084: (@34[7] += @77) */
-  for (rr=w34+7, cs=(&w77); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1085: @51 = @51' */
-  /* #1086: {@77, @75, @61, @78} = horzsplit(@51) */
-  w77 = w51[0];
-  w75 = w51[1];
-  w61 = w51[2];
-  w78 = w51[3];
-  /* #1087: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #1088: (@34[5] += @78) */
-  for (rr=w34+5, cs=(&w78); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1089: (@34[4] += @61) */
-  for (rr=w34+4, cs=(&w61); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1090: (@34[7] += @75) */
-  for (rr=w34+7, cs=(&w75); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1091: (@34[6] += @77) */
-  for (rr=w34+6, cs=(&w77); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1092: @50 = @50' */
-  /* #1093: {@77, @75, @61, @78} = horzsplit(@50) */
-  w77 = w50[0];
-  w75 = w50[1];
-  w61 = w50[2];
-  w78 = w50[3];
-  /* #1094: (@34[6] += @78) */
-  for (rr=w34+6, cs=(&w78); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1095: @61 = (-@61) */
-  w61 = (- w61 );
-  /* #1096: (@34[7] += @61) */
-  for (rr=w34+7, cs=(&w61); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1097: (@34[4] += @75) */
-  for (rr=w34+4, cs=(&w75); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1098: (@34[5] += @77) */
-  for (rr=w34+5, cs=(&w77); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1099: @40 = @40' */
-  /* #1100: {@77, @75, @61, @78} = horzsplit(@40) */
-  w77 = w40[0];
-  w75 = w40[1];
-  w61 = w40[2];
-  w78 = w40[3];
-  /* #1101: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #1102: (@34[7] += @78) */
-  for (rr=w34+7, cs=(&w78); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1103: @61 = (-@61) */
-  w61 = (- w61 );
-  /* #1104: (@34[6] += @61) */
-  for (rr=w34+6, cs=(&w61); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1105: @75 = (-@75) */
-  w75 = (- w75 );
-  /* #1106: (@34[5] += @75) */
-  for (rr=w34+5, cs=(&w75); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1107: (@34[4] += @77) */
-  for (rr=w34+4, cs=(&w77); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1108: @40 = mac(@21,@14,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w21+j, ct=w14+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1109: @14 = mac(@20,@45,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w20+j, ct=w45+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1110: @40 = (@40+@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #1111: {@77, @75, @61, @78} = vertsplit(@40) */
-  w77 = w40[0];
-  w75 = w40[1];
-  w61 = w40[2];
-  w78 = w40[3];
-  /* #1112: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #1113: @40 = @13; (@40[3] += @78) */
-  casadi_copy(w13, 4, w40);
-  for (rr=w40+3, cs=(&w78); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #1114: @61 = (-@61) */
-  w61 = (- w61 );
-  /* #1115: (@40[2] += @61) */
-  for (rr=w40+2, cs=(&w61); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #1116: @75 = (-@75) */
-  w75 = (- w75 );
-  /* #1117: (@40[1] += @75) */
-  for (rr=w40+1, cs=(&w75); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #1118: (@40[0] += @77) */
-  for (rr=w40+0, cs=(&w77); rr!=w40+1; rr+=1) *rr += *cs++;
-  /* #1119: @77 = (@38*@88) */
-  w77  = (w38*w88);
-  /* #1120: @75 = (@94/@12) */
-  w75  = (w94/w12);
-  /* #1121: @61 = (@74*@68) */
-  w61  = (w74*w68);
-  /* #1122: @75 = (@75-@61) */
-  w75 -= w61;
-  /* #1123: @61 = (@7*@75) */
-  w61  = (w07*w75);
-  /* #1124: @77 = (@77+@61) */
-  w77 += w61;
-  /* #1125: (@40[3] += @77) */
-  for (rr=w40+3, cs=(&w77); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #1126: @77 = (@30*@88) */
-  w77  = (w30*w88);
-  /* #1127: @61 = (@76/@12) */
-  w61  = (w76/w12);
-  /* #1128: @78 = (@81*@68) */
-  w78  = (w81*w68);
-  /* #1129: @61 = (@61-@78) */
-  w61 -= w78;
-  /* #1130: @78 = (@7*@61) */
-  w78  = (w07*w61);
-  /* #1131: @77 = (@77+@78) */
-  w77 += w78;
-  /* #1132: (@40[2] += @77) */
-  for (rr=w40+2, cs=(&w77); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #1133: @88 = (@36*@88) */
-  w88  = (w36*w88);
-  /* #1134: @77 = (@64/@12) */
-  w77  = (w64/w12);
-  /* #1135: @78 = (@82*@68) */
-  w78  = (w82*w68);
-  /* #1136: @77 = (@77-@78) */
-  w77 -= w78;
-  /* #1137: @78 = (@7*@77) */
-  w78  = (w07*w77);
-  /* #1138: @88 = (@88+@78) */
-  w88 += w78;
-  /* #1139: (@40[1] += @88) */
-  for (rr=w40+1, cs=(&w88); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #1140: @88 = (@68/@32) */
-  w88  = (w68/w32);
-  /* #1141: @78 = (@84*@68) */
-  w78  = (w84*w68);
-  /* #1142: @95 = (@9*@67) */
-  w95  = (w09*w67);
-  /* #1143: @78 = (@78+@95) */
-  w78 += w95;
-  /* #1144: @95 = (@83*@78) */
-  w95  = (w83*w78);
-  /* #1145: @88 = (@88-@95) */
-  w88 -= w95;
-  /* #1146: @88 = (@53*@88) */
-  w88  = (w53*w88);
-  /* #1147: @93 = (@38*@93) */
-  w93  = (w38*w93);
-  /* #1148: @75 = (@28*@75) */
-  w75  = (w28*w75);
-  /* #1149: @93 = (@93+@75) */
-  w93 += w75;
-  /* #1150: @93 = (@2*@93) */
-  w93  = (w02*w93);
-  /* #1151: @65 = (@30*@65) */
-  w65  = (w30*w65);
-  /* #1152: @61 = (@26*@61) */
-  w61  = (w26*w61);
-  /* #1153: @65 = (@65+@61) */
-  w65 += w61;
-  /* #1154: @65 = (@2*@65) */
-  w65  = (w02*w65);
-  /* #1155: @93 = (@93+@65) */
-  w93 += w65;
-  /* #1156: @70 = (@36*@70) */
-  w70  = (w36*w70);
-  /* #1157: @77 = (@8*@77) */
-  w77  = (w08*w77);
-  /* #1158: @70 = (@70+@77) */
-  w70 += w77;
-  /* #1159: @70 = (@2*@70) */
-  w70  = (w02*w70);
-  /* #1160: @93 = (@93+@70) */
-  w93 += w70;
-  /* #1161: @93 = (2.*@93) */
-  w93 = (2.* w93 );
-  /* #1162: @70 = (@39*@93) */
-  w70  = (w39*w93);
-  /* #1163: @88 = (@88+@70) */
-  w88 += w70;
-  /* #1164: @88 = (-@88) */
-  w88 = (- w88 );
-  /* #1165: (@40[0] += @88) */
-  for (rr=w40+0, cs=(&w88); rr!=w40+1; rr+=1) *rr += *cs++;
-  /* #1166: @85 = (@85/@12) */
-  w85 /= w12;
-  /* #1167: @88 = (@62*@68) */
-  w88  = (w62*w68);
-  /* #1168: @85 = (@85-@88) */
-  w85 -= w88;
-  /* #1169: @85 = (@0*@85) */
-  w85  = (w00*w85);
-  /* #1170: @94 = (@29*@94) */
-  w94  = (w29*w94);
-  /* #1171: @85 = (@85+@94) */
-  w85 += w94;
-  /* #1172: @85 = (-@85) */
-  w85 = (- w85 );
-  /* #1173: @56 = (@56/@12) */
-  w56 /= w12;
-  /* #1174: @94 = (@73*@68) */
-  w94  = (w73*w68);
-  /* #1175: @56 = (@56-@94) */
-  w56 -= w94;
-  /* #1176: @56 = (@37*@56) */
-  w56  = (w37*w56);
-  /* #1177: @76 = (@27*@76) */
-  w76  = (w27*w76);
-  /* #1178: @56 = (@56+@76) */
-  w56 += w76;
-  /* #1179: @85 = (@85-@56) */
-  w85 -= w56;
-  /* #1180: @86 = (@86/@12) */
-  w86 /= w12;
-  /* #1181: @56 = (@59*@68) */
-  w56  = (w59*w68);
-  /* #1182: @86 = (@86-@56) */
-  w86 -= w56;
-  /* #1183: @86 = (@31*@86) */
-  w86  = (w31*w86);
-  /* #1184: @64 = (@25*@64) */
-  w64  = (w25*w64);
-  /* #1185: @86 = (@86+@64) */
-  w86 += w64;
-  /* #1186: @85 = (@85-@86) */
-  w85 -= w86;
-  /* #1187: @67 = (@67/@32) */
-  w67 /= w32;
-  /* #1188: @78 = (@60*@78) */
-  w78  = (w60*w78);
-  /* #1189: @67 = (@67-@78) */
-  w67 -= w78;
-  /* #1190: @67 = (@53*@67) */
-  w67  = (w53*w67);
-  /* #1191: @93 = (@55*@93) */
-  w93  = (w55*w93);
-  /* #1192: @67 = (@67+@93) */
-  w67 += w93;
-  /* #1193: @85 = (@85+@67) */
-  w85 += w67;
-  /* #1194: @85 = (@85/@12) */
-  w85 /= w12;
-  /* #1195: @68 = (@69*@68) */
-  w68  = (w69*w68);
-  /* #1196: @85 = (@85-@68) */
-  w85 -= w68;
-  /* #1197: @35 = (@3*@85) */
-  for (i=0, rr=w35, cr=w03; i<3; ++i) (*rr++)  = ((*cr++)*w85);
-  /* #1198: @87 = (@54*@87) */
-  for (i=0, rr=w87, cs=w87; i<3; ++i) (*rr++)  = (w54*(*cs++));
-  /* #1199: @35 = (@35+@87) */
-  for (i=0, rr=w35, cs=w87; i<3; ++i) (*rr++) += (*cs++);
-  /* #1200: (@40[1:4] += @35) */
-  for (rr=w40+1, cs=w35; rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #1201: @14 = (@11?@40:0) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #1202: @40 = (-@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (- *cs++ );
-  /* #1203: @40 = (@6?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #1204: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #1205: (@34[:4] += @14) */
-  for (rr=w34+0, cs=w14; rr!=w34+4; rr+=1) *rr += *cs++;
-  /* #1206: @5 = mac(@23,@34,@4) */
-  casadi_copy(w04, 8, w05);
-  for (i=0, rr=w05; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w23+j, ct=w34+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
-  /* #1207: @57 = @33; (@57[:8] += @5) */
-  casadi_copy(w33, 14, w57);
-  for (rr=w57+0, cs=w05; rr!=w57+8; rr+=1) *rr += *cs++;
-  /* #1208: {@85, @68, @67, @93, @78, @86, @64, @56, @76, @94, @88, @70, @77, @65} = vertsplit(@57) */
-  w85 = w57[0];
-  w68 = w57[1];
-  w67 = w57[2];
-  w93 = w57[3];
-  w78 = w57[4];
-  w86 = w57[5];
-  w64 = w57[6];
-  w56 = w57[7];
-  w76 = w57[8];
-  w94 = w57[9];
-  w88 = w57[10];
-  w70 = w57[11];
-  w77 = w57[12];
-  w65 = w57[13];
-  /* #1209: @90 = vertcat(@58, @66, @63, @89, @85, @68, @67, @93, @78, @86, @64, @56, @76, @94, @88, @70, @77, @65) */
-  rr=w90;
-  *rr++ = w58;
-  *rr++ = w66;
-  *rr++ = w63;
-  *rr++ = w89;
-  *rr++ = w85;
-  *rr++ = w68;
-  *rr++ = w67;
-  *rr++ = w93;
-  *rr++ = w78;
-  *rr++ = w86;
-  *rr++ = w64;
-  *rr++ = w56;
-  *rr++ = w76;
-  *rr++ = w94;
-  *rr++ = w88;
-  *rr++ = w70;
-  *rr++ = w77;
-  *rr++ = w65;
-  /* #1210: @91 = @90[:12] */
-  for (rr=w91, cs=w90+0; cs!=w90+12; cs+=1) *rr++ = *cs;
-  /* #1211: (@71[12, 13, 14, 15, 40, 41, 42, 43, 44, 45, 46, 47] = @91) */
-  for (cii=casadi_s18, rr=w71, cs=w91; cii!=casadi_s18+12; ++cii, ++cs) rr[*cii] = *cs;
-  /* #1212: (@71[3, 7, 11, 15, 19, 27, 35, 43, 51, 59, 67, 75] = @91) */
-  for (cii=casadi_s19, rr=w71, cs=w91; cii!=casadi_s19+12; ++cii, ++cs) rr[*cii] = *cs;
-  /* #1213: @58 = ones(18x1,1nz) */
-  w58 = 1.;
-  /* #1214: {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, @66, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@58) */
-  w66 = w58;
-  /* #1215: @66 = sparsity_cast(@66) */
-  /* #1216: @5 = mac(@24,@66,@4) */
-  casadi_copy(w04, 8, w05);
-  casadi_mtimes(w24, casadi_s5, (&w66), casadi_s20, w05, casadi_s3, w, 0);
-  /* #1217: @14 = @5[:4] */
-  for (rr=w14, cs=w05+0; cs!=w05+4; cs+=1) *rr++ = *cs;
-  /* #1218: @40 = (-@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) *rr++ = (- *cs++ );
-  /* #1219: @40 = (@6?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #1220: @14 = (@11?@14:0) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #1221: @40 = (@40+@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #1222: @66 = @40[0] */
-  for (rr=(&w66), cs=w40+0; cs!=w40+1; cs+=1) *rr++ = *cs;
-  /* #1223: @58 = @40[1] */
-  for (rr=(&w58), cs=w40+1; cs!=w40+2; cs+=1) *rr++ = *cs;
-  /* #1224: @63 = (-@58) */
-  w63 = (- w58 );
-  /* #1225: @89 = @40[2] */
-  for (rr=(&w89), cs=w40+2; cs!=w40+3; cs+=1) *rr++ = *cs;
-  /* #1226: @85 = (-@89) */
-  w85 = (- w89 );
-  /* #1227: @68 = @40[3] */
-  for (rr=(&w68), cs=w40+3; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #1228: @67 = (-@68) */
-  w67 = (- w68 );
-  /* #1229: @14 = vertcat(@66, @63, @85, @67) */
-  rr=w14;
-  *rr++ = w66;
-  *rr++ = w63;
-  *rr++ = w85;
-  *rr++ = w67;
-  /* #1230: @50 = @14' */
-  casadi_copy(w14, 4, w50);
-  /* #1231: @20 = mac(@45,@50,@16) */
-  casadi_copy(w16, 16, w20);
-  for (i=0, rr=w20; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w45+j, ct=w50+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1232: @35 = @40[1:4] */
-  for (rr=w35, cs=w40+1; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #1233: @63 = dot(@3, @35) */
-  w63 = casadi_dot(3, w03, w35);
-  /* #1234: @63 = (@63/@12) */
-  w63 /= w12;
-  /* #1235: @85 = (@55*@63) */
-  w85  = (w55*w63);
-  /* #1236: @67 = (@39*@66) */
-  w67  = (w39*w66);
-  /* #1237: @85 = (@85-@67) */
-  w85 -= w67;
-  /* #1238: @85 = (2.*@85) */
-  w85 = (2.* w85 );
-  /* #1239: @85 = (@2*@85) */
-  w85  = (w02*w85);
-  /* #1240: @67 = (@8*@85) */
-  w67  = (w08*w85);
-  /* #1241: @93 = (@7*@58) */
-  w93  = (w07*w58);
-  /* #1242: @67 = (@67+@93) */
-  w67 += w93;
-  /* #1243: @67 = (@67/@12) */
-  w67 /= w12;
-  /* #1244: @93 = (@25*@63) */
-  w93  = (w25*w63);
-  /* #1245: @67 = (@67-@93) */
-  w67 -= w93;
-  /* #1246: @93 = (@26*@85) */
-  w93  = (w26*w85);
-  /* #1247: @78 = (@7*@89) */
-  w78  = (w07*w89);
-  /* #1248: @93 = (@93+@78) */
-  w93 += w78;
-  /* #1249: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #1250: @78 = (@27*@63) */
-  w78  = (w27*w63);
-  /* #1251: @93 = (@93-@78) */
-  w93 -= w78;
-  /* #1252: @78 = (@28*@85) */
-  w78  = (w28*w85);
-  /* #1253: @86 = (@7*@68) */
-  w86  = (w07*w68);
-  /* #1254: @78 = (@78+@86) */
-  w78 += w86;
-  /* #1255: @78 = (@78/@12) */
-  w78 /= w12;
-  /* #1256: @86 = (@29*@63) */
-  w86  = (w29*w63);
-  /* #1257: @78 = (@78-@86) */
-  w78 -= w86;
-  /* #1258: @40 = mac(@17,@14,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w14+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1259: @86 = @5[4] */
-  for (rr=(&w86), cs=w05+4; cs!=w05+5; cs+=1) *rr++ = *cs;
-  /* #1260: @64 = @5[5] */
-  for (rr=(&w64), cs=w05+5; cs!=w05+6; cs+=1) *rr++ = *cs;
-  /* #1261: @56 = (-@64) */
-  w56 = (- w64 );
-  /* #1262: @76 = @5[6] */
-  for (rr=(&w76), cs=w05+6; cs!=w05+7; cs+=1) *rr++ = *cs;
-  /* #1263: @94 = (-@76) */
-  w94 = (- w76 );
-  /* #1264: @88 = @5[7] */
-  for (rr=(&w88), cs=w05+7; cs!=w05+8; cs+=1) *rr++ = *cs;
-  /* #1265: @70 = (-@88) */
-  w70 = (- w88 );
-  /* #1266: @14 = horzcat(@86, @56, @94, @70) */
-  rr=w14;
-  *rr++ = w86;
-  *rr++ = w56;
-  *rr++ = w94;
-  *rr++ = w70;
-  /* #1267: @14 = @14' */
-  /* #1268: @50 = horzcat(@64, @86, @70, @76) */
-  rr=w50;
-  *rr++ = w64;
-  *rr++ = w86;
-  *rr++ = w70;
-  *rr++ = w76;
-  /* #1269: @50 = @50' */
-  /* #1270: @51 = horzcat(@76, @88, @86, @56) */
-  rr=w51;
-  *rr++ = w76;
-  *rr++ = w88;
-  *rr++ = w86;
-  *rr++ = w56;
-  /* #1271: @51 = @51' */
-  /* #1272: @52 = horzcat(@88, @94, @64, @86) */
-  rr=w52;
-  *rr++ = w88;
-  *rr++ = w94;
-  *rr++ = w64;
-  *rr++ = w86;
-  /* #1273: @52 = @52' */
-  /* #1274: @49 = horzcat(@14, @50, @51, @52) */
-  rr=w49;
-  for (i=0, cs=w14; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w50; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w51; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w52; i<4; ++i) *rr++ = *cs++;
-  /* #1275: @46 = @49' */
-  for (i=0, rr=w46, cs=w49; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1276: @14 = mac(@46,@10,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w46+j, ct=w10+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1277: @40 = (@40+@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #1278: @40 = (2.*@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1279: @88 = @40[1] */
-  for (rr=(&w88), cs=w40+1; cs!=w40+2; cs+=1) *rr++ = *cs;
-  /* #1280: @88 = (@2*@88) */
-  w88  = (w02*w88);
-  /* #1281: @94 = @40[2] */
-  for (rr=(&w94), cs=w40+2; cs!=w40+3; cs+=1) *rr++ = *cs;
-  /* #1282: @94 = (@2*@94) */
-  w94  = (w02*w94);
-  /* #1283: @64 = @40[3] */
-  for (rr=(&w64), cs=w40+3; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #1284: @64 = (@2*@64) */
-  w64  = (w02*w64);
-  /* #1285: @41 = vertcat(@67, @93, @78, @88, @94, @64) */
-  rr=w41;
-  *rr++ = w67;
-  *rr++ = w93;
-  *rr++ = w78;
-  *rr++ = w88;
-  *rr++ = w94;
-  *rr++ = w64;
-  /* #1286: @41 = @41' */
-  /* #1287: @42 = mac(@41,@43,@1) */
-  casadi_copy(w01, 6, w42);
-  for (i=0, rr=w42; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w41+j, ct=wr43+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1288: @42 = @42' */
-  /* #1289: @44 = mac(@41,@47,@1) */
-  casadi_copy(w01, 6, w44);
-  for (i=0, rr=w44; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w41+j, ct=w47+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1290: @44 = @44' */
-  /* #1291: @42 = (@42+@44) */
-  for (i=0, rr=w42, cs=w44; i<6; ++i) (*rr++) += (*cs++);
-  /* #1292: {@88, @94, @64, @86, @76, @56} = vertsplit(@42) */
-  w88 = w42[0];
-  w94 = w42[1];
-  w64 = w42[2];
-  w86 = w42[3];
-  w76 = w42[4];
-  w56 = w42[5];
-  /* #1293: @56 = (@2*@56) */
-  w56  = (w02*w56);
-  /* #1294: @40 = @13; (@40[3] += @56) */
-  casadi_copy(w13, 4, w40);
-  for (rr=w40+3, cs=(&w56); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #1295: @76 = (@2*@76) */
-  w76  = (w02*w76);
-  /* #1296: (@40[2] += @76) */
-  for (rr=w40+2, cs=(&w76); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #1297: @86 = (@2*@86) */
-  w86  = (w02*w86);
-  /* #1298: (@40[1] += @86) */
-  for (rr=w40+1, cs=(&w86); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #1299: @40 = (2.*@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1300: @46 = mac(@40,@15,@16) */
-  casadi_copy(w16, 16, w46);
-  for (i=0, rr=w46; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w40+j, ct=w15+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1301: @20 = (@20+@46) */
-  for (i=0, rr=w20, cs=w46; i<16; ++i) (*rr++) += (*cs++);
-  /* #1302: @46 = @20' */
-  for (i=0, rr=w46, cs=w20; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1303: {@14, @50, @51, @52} = horzsplit(@46) */
-  casadi_copy(w46, 4, w14);
-  casadi_copy(w46+4, 4, w50);
-  casadi_copy(w46+8, 4, w51);
-  casadi_copy(w46+12, 4, w52);
-  /* #1304: @52 = @52' */
-  /* #1305: {@86, @76, @56, @70} = horzsplit(@52) */
-  w86 = w52[0];
-  w76 = w52[1];
-  w56 = w52[2];
-  w70 = w52[3];
-  /* #1306: @5 = @4; (@5[4] += @70) */
-  casadi_copy(w04, 8, w05);
-  for (rr=w05+4, cs=(&w70); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #1307: (@5[5] += @56) */
-  for (rr=w05+5, cs=(&w56); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #1308: @76 = (-@76) */
-  w76 = (- w76 );
-  /* #1309: (@5[6] += @76) */
-  for (rr=w05+6, cs=(&w76); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #1310: (@5[7] += @86) */
-  for (rr=w05+7, cs=(&w86); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #1311: @51 = @51' */
-  /* #1312: {@86, @76, @56, @70} = horzsplit(@51) */
-  w86 = w51[0];
-  w76 = w51[1];
-  w56 = w51[2];
-  w70 = w51[3];
-  /* #1313: @70 = (-@70) */
-  w70 = (- w70 );
-  /* #1314: (@5[5] += @70) */
-  for (rr=w05+5, cs=(&w70); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #1315: (@5[4] += @56) */
-  for (rr=w05+4, cs=(&w56); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #1316: (@5[7] += @76) */
-  for (rr=w05+7, cs=(&w76); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #1317: (@5[6] += @86) */
-  for (rr=w05+6, cs=(&w86); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #1318: @50 = @50' */
-  /* #1319: {@86, @76, @56, @70} = horzsplit(@50) */
-  w86 = w50[0];
-  w76 = w50[1];
-  w56 = w50[2];
-  w70 = w50[3];
-  /* #1320: (@5[6] += @70) */
-  for (rr=w05+6, cs=(&w70); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #1321: @56 = (-@56) */
-  w56 = (- w56 );
-  /* #1322: (@5[7] += @56) */
-  for (rr=w05+7, cs=(&w56); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #1323: (@5[4] += @76) */
-  for (rr=w05+4, cs=(&w76); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #1324: (@5[5] += @86) */
-  for (rr=w05+5, cs=(&w86); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #1325: @14 = @14' */
-  /* #1326: {@86, @76, @56, @70} = horzsplit(@14) */
-  w86 = w14[0];
-  w76 = w14[1];
-  w56 = w14[2];
-  w70 = w14[3];
-  /* #1327: @70 = (-@70) */
-  w70 = (- w70 );
-  /* #1328: (@5[7] += @70) */
-  for (rr=w05+7, cs=(&w70); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #1329: @56 = (-@56) */
-  w56 = (- w56 );
-  /* #1330: (@5[6] += @56) */
-  for (rr=w05+6, cs=(&w56); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #1331: @76 = (-@76) */
-  w76 = (- w76 );
-  /* #1332: (@5[5] += @76) */
-  for (rr=w05+5, cs=(&w76); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #1333: (@5[4] += @86) */
-  for (rr=w05+4, cs=(&w86); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #1334: @14 = mac(@21,@40,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w21+j, ct=w40+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1335: @40 = mac(@49,@45,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w49+j, ct=w45+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1336: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #1337: {@86, @76, @56, @70} = vertsplit(@14) */
-  w86 = w14[0];
-  w76 = w14[1];
-  w56 = w14[2];
-  w70 = w14[3];
-  /* #1338: @70 = (-@70) */
-  w70 = (- w70 );
-  /* #1339: @14 = @13; (@14[3] += @70) */
-  casadi_copy(w13, 4, w14);
-  for (rr=w14+3, cs=(&w70); rr!=w14+4; rr+=1) *rr += *cs++;
-  /* #1340: @56 = (-@56) */
-  w56 = (- w56 );
-  /* #1341: (@14[2] += @56) */
-  for (rr=w14+2, cs=(&w56); rr!=w14+3; rr+=1) *rr += *cs++;
-  /* #1342: @76 = (-@76) */
-  w76 = (- w76 );
-  /* #1343: (@14[1] += @76) */
-  for (rr=w14+1, cs=(&w76); rr!=w14+2; rr+=1) *rr += *cs++;
-  /* #1344: (@14[0] += @86) */
-  for (rr=w14+0, cs=(&w86); rr!=w14+1; rr+=1) *rr += *cs++;
-  /* #1345: @86 = (@38*@85) */
-  w86  = (w38*w85);
-  /* #1346: @76 = (@64/@12) */
-  w76  = (w64/w12);
-  /* #1347: @56 = (@74*@63) */
-  w56  = (w74*w63);
-  /* #1348: @76 = (@76-@56) */
-  w76 -= w56;
-  /* #1349: @56 = (@7*@76) */
-  w56  = (w07*w76);
-  /* #1350: @86 = (@86+@56) */
-  w86 += w56;
-  /* #1351: (@14[3] += @86) */
-  for (rr=w14+3, cs=(&w86); rr!=w14+4; rr+=1) *rr += *cs++;
-  /* #1352: @86 = (@30*@85) */
-  w86  = (w30*w85);
-  /* #1353: @56 = (@94/@12) */
-  w56  = (w94/w12);
-  /* #1354: @70 = (@81*@63) */
-  w70  = (w81*w63);
-  /* #1355: @56 = (@56-@70) */
-  w56 -= w70;
-  /* #1356: @70 = (@7*@56) */
-  w70  = (w07*w56);
-  /* #1357: @86 = (@86+@70) */
-  w86 += w70;
-  /* #1358: (@14[2] += @86) */
-  for (rr=w14+2, cs=(&w86); rr!=w14+3; rr+=1) *rr += *cs++;
-  /* #1359: @85 = (@36*@85) */
-  w85  = (w36*w85);
-  /* #1360: @86 = (@88/@12) */
-  w86  = (w88/w12);
-  /* #1361: @70 = (@82*@63) */
-  w70  = (w82*w63);
-  /* #1362: @86 = (@86-@70) */
-  w86 -= w70;
-  /* #1363: @70 = (@7*@86) */
-  w70  = (w07*w86);
-  /* #1364: @85 = (@85+@70) */
-  w85 += w70;
-  /* #1365: (@14[1] += @85) */
-  for (rr=w14+1, cs=(&w85); rr!=w14+2; rr+=1) *rr += *cs++;
-  /* #1366: @85 = (@63/@32) */
-  w85  = (w63/w32);
-  /* #1367: @70 = (@84*@63) */
-  w70  = (w84*w63);
-  /* #1368: @77 = (@9*@66) */
-  w77  = (w09*w66);
-  /* #1369: @70 = (@70+@77) */
-  w70 += w77;
-  /* #1370: @77 = (@83*@70) */
-  w77  = (w83*w70);
-  /* #1371: @85 = (@85-@77) */
-  w85 -= w77;
-  /* #1372: @85 = (@53*@85) */
-  w85  = (w53*w85);
-  /* #1373: @68 = (@38*@68) */
-  w68  = (w38*w68);
-  /* #1374: @76 = (@28*@76) */
-  w76  = (w28*w76);
-  /* #1375: @68 = (@68+@76) */
-  w68 += w76;
-  /* #1376: @68 = (@2*@68) */
-  w68  = (w02*w68);
-  /* #1377: @89 = (@30*@89) */
-  w89  = (w30*w89);
-  /* #1378: @56 = (@26*@56) */
-  w56  = (w26*w56);
-  /* #1379: @89 = (@89+@56) */
-  w89 += w56;
-  /* #1380: @89 = (@2*@89) */
-  w89  = (w02*w89);
-  /* #1381: @68 = (@68+@89) */
-  w68 += w89;
-  /* #1382: @58 = (@36*@58) */
-  w58  = (w36*w58);
-  /* #1383: @86 = (@8*@86) */
-  w86  = (w08*w86);
-  /* #1384: @58 = (@58+@86) */
-  w58 += w86;
-  /* #1385: @58 = (@2*@58) */
-  w58  = (w02*w58);
-  /* #1386: @68 = (@68+@58) */
-  w68 += w58;
-  /* #1387: @68 = (2.*@68) */
-  w68 = (2.* w68 );
-  /* #1388: @58 = (@39*@68) */
-  w58  = (w39*w68);
-  /* #1389: @85 = (@85+@58) */
-  w85 += w58;
-  /* #1390: @85 = (-@85) */
-  w85 = (- w85 );
-  /* #1391: (@14[0] += @85) */
-  for (rr=w14+0, cs=(&w85); rr!=w14+1; rr+=1) *rr += *cs++;
-  /* #1392: @78 = (@78/@12) */
-  w78 /= w12;
-  /* #1393: @85 = (@62*@63) */
-  w85  = (w62*w63);
-  /* #1394: @78 = (@78-@85) */
-  w78 -= w85;
-  /* #1395: @78 = (@0*@78) */
-  w78  = (w00*w78);
-  /* #1396: @64 = (@29*@64) */
-  w64  = (w29*w64);
-  /* #1397: @78 = (@78+@64) */
-  w78 += w64;
-  /* #1398: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #1399: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #1400: @64 = (@73*@63) */
-  w64  = (w73*w63);
-  /* #1401: @93 = (@93-@64) */
-  w93 -= w64;
-  /* #1402: @93 = (@37*@93) */
-  w93  = (w37*w93);
-  /* #1403: @94 = (@27*@94) */
-  w94  = (w27*w94);
-  /* #1404: @93 = (@93+@94) */
-  w93 += w94;
-  /* #1405: @78 = (@78-@93) */
-  w78 -= w93;
-  /* #1406: @67 = (@67/@12) */
-  w67 /= w12;
-  /* #1407: @93 = (@59*@63) */
-  w93  = (w59*w63);
-  /* #1408: @67 = (@67-@93) */
-  w67 -= w93;
-  /* #1409: @67 = (@31*@67) */
-  w67  = (w31*w67);
-  /* #1410: @88 = (@25*@88) */
-  w88  = (w25*w88);
-  /* #1411: @67 = (@67+@88) */
-  w67 += w88;
-  /* #1412: @78 = (@78-@67) */
-  w78 -= w67;
-  /* #1413: @66 = (@66/@32) */
-  w66 /= w32;
-  /* #1414: @70 = (@60*@70) */
-  w70  = (w60*w70);
-  /* #1415: @66 = (@66-@70) */
-  w66 -= w70;
-  /* #1416: @66 = (@53*@66) */
-  w66  = (w53*w66);
-  /* #1417: @68 = (@55*@68) */
-  w68  = (w55*w68);
-  /* #1418: @66 = (@66+@68) */
-  w66 += w68;
-  /* #1419: @78 = (@78+@66) */
-  w78 += w66;
-  /* #1420: @78 = (@78/@12) */
-  w78 /= w12;
-  /* #1421: @63 = (@69*@63) */
-  w63  = (w69*w63);
-  /* #1422: @78 = (@78-@63) */
-  w78 -= w63;
-  /* #1423: @87 = (@3*@78) */
-  for (i=0, rr=w87, cr=w03; i<3; ++i) (*rr++)  = ((*cr++)*w78);
-  /* #1424: @35 = (@54*@35) */
-  for (i=0, rr=w35, cs=w35; i<3; ++i) (*rr++)  = (w54*(*cs++));
-  /* #1425: @87 = (@87+@35) */
-  for (i=0, rr=w87, cs=w35; i<3; ++i) (*rr++) += (*cs++);
-  /* #1426: (@14[1:4] += @87) */
-  for (rr=w14+1, cs=w87; rr!=w14+4; rr+=1) *rr += *cs++;
-  /* #1427: @40 = (@11?@14:0) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #1428: @14 = (-@14) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) *rr++ = (- *cs++ );
-  /* #1429: @14 = (@6?@14:0) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #1430: @40 = (@40+@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #1431: (@5[:4] += @40) */
-  for (rr=w05+0, cs=w40; rr!=w05+4; rr+=1) *rr += *cs++;
-  /* #1432: @34 = mac(@23,@5,@4) */
-  casadi_copy(w04, 8, w34);
-  for (i=0, rr=w34; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w23+j, ct=w05+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
-  /* #1433: @57 = @33; (@57[:8] += @34) */
-  casadi_copy(w33, 14, w57);
-  for (rr=w57+0, cs=w34; rr!=w57+8; rr+=1) *rr += *cs++;
-  /* #1434: {@78, @63, @66, @68, @70, @67, @88, @93, @94, @64, @85, @58, @86, @89} = vertsplit(@57) */
-  w78 = w57[0];
-  w63 = w57[1];
-  w66 = w57[2];
-  w68 = w57[3];
-  w70 = w57[4];
-  w67 = w57[5];
-  w88 = w57[6];
-  w93 = w57[7];
-  w94 = w57[8];
-  w64 = w57[9];
-  w85 = w57[10];
-  w58 = w57[11];
-  w86 = w57[12];
-  w89 = w57[13];
-  /* #1435: @57 = vertcat(@72, @72, @72, @72, @78, @63, @66, @68, @70, @67, @88, @93, @94, @64, @85, @58, @86, @89) */
-  rr=w57;
-  *rr++ = w78;
-  *rr++ = w63;
-  *rr++ = w66;
-  *rr++ = w68;
-  *rr++ = w70;
-  *rr++ = w67;
-  *rr++ = w88;
-  *rr++ = w93;
-  *rr++ = w94;
-  *rr++ = w64;
-  *rr++ = w85;
-  *rr++ = w58;
-  *rr++ = w86;
-  *rr++ = w89;
-  /* #1436: @34 = @57[:8] */
-  for (rr=w34, cs=w57+0; cs!=w57+8; cs+=1) *rr++ = *cs;
-  /* #1437: (@71[48:56] = @34) */
-  for (rr=w71+48, cs=w34; rr!=w71+56; rr+=1) *rr = *cs++;
-  /* #1438: (@71[20:84:8] = @34) */
-  for (rr=w71+20, cs=w34; rr!=w71+84; rr+=8) *rr = *cs++;
-  /* #1439: @78 = ones(18x1,1nz) */
-  w78 = 1.;
-  /* #1440: {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, @63, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@78) */
-  w63 = w78;
-  /* #1441: @63 = sparsity_cast(@63) */
-  /* #1442: @34 = mac(@24,@63,@4) */
-  casadi_copy(w04, 8, w34);
-  casadi_mtimes(w24, casadi_s5, (&w63), casadi_s21, w34, casadi_s3, w, 0);
-  /* #1443: @40 = @34[:4] */
-  for (rr=w40, cs=w34+0; cs!=w34+4; cs+=1) *rr++ = *cs;
-  /* #1444: @14 = (-@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) *rr++ = (- *cs++ );
-  /* #1445: @14 = (@6?@14:0) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #1446: @40 = (@11?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #1447: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #1448: @63 = @14[0] */
-  for (rr=(&w63), cs=w14+0; cs!=w14+1; cs+=1) *rr++ = *cs;
-  /* #1449: @78 = @14[1] */
-  for (rr=(&w78), cs=w14+1; cs!=w14+2; cs+=1) *rr++ = *cs;
-  /* #1450: @66 = (-@78) */
-  w66 = (- w78 );
-  /* #1451: @68 = @14[2] */
-  for (rr=(&w68), cs=w14+2; cs!=w14+3; cs+=1) *rr++ = *cs;
-  /* #1452: @70 = (-@68) */
-  w70 = (- w68 );
-  /* #1453: @67 = @14[3] */
-  for (rr=(&w67), cs=w14+3; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #1454: @88 = (-@67) */
-  w88 = (- w67 );
-  /* #1455: @40 = vertcat(@63, @66, @70, @88) */
-  rr=w40;
-  *rr++ = w63;
-  *rr++ = w66;
-  *rr++ = w70;
-  *rr++ = w88;
-  /* #1456: @50 = @40' */
-  casadi_copy(w40, 4, w50);
-  /* #1457: @49 = mac(@45,@50,@16) */
-  casadi_copy(w16, 16, w49);
-  for (i=0, rr=w49; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w45+j, ct=w50+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1458: @87 = @14[1:4] */
-  for (rr=w87, cs=w14+1; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #1459: @66 = dot(@3, @87) */
-  w66 = casadi_dot(3, w03, w87);
-  /* #1460: @66 = (@66/@12) */
-  w66 /= w12;
-  /* #1461: @70 = (@55*@66) */
-  w70  = (w55*w66);
-  /* #1462: @88 = (@39*@63) */
-  w88  = (w39*w63);
-  /* #1463: @70 = (@70-@88) */
-  w70 -= w88;
-  /* #1464: @70 = (2.*@70) */
-  w70 = (2.* w70 );
-  /* #1465: @70 = (@2*@70) */
-  w70  = (w02*w70);
-  /* #1466: @88 = (@8*@70) */
-  w88  = (w08*w70);
-  /* #1467: @93 = (@7*@78) */
-  w93  = (w07*w78);
-  /* #1468: @88 = (@88+@93) */
-  w88 += w93;
-  /* #1469: @88 = (@88/@12) */
-  w88 /= w12;
-  /* #1470: @93 = (@25*@66) */
-  w93  = (w25*w66);
-  /* #1471: @88 = (@88-@93) */
-  w88 -= w93;
-  /* #1472: @93 = (@26*@70) */
-  w93  = (w26*w70);
-  /* #1473: @94 = (@7*@68) */
-  w94  = (w07*w68);
-  /* #1474: @93 = (@93+@94) */
-  w93 += w94;
-  /* #1475: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #1476: @94 = (@27*@66) */
-  w94  = (w27*w66);
-  /* #1477: @93 = (@93-@94) */
-  w93 -= w94;
-  /* #1478: @94 = (@28*@70) */
-  w94  = (w28*w70);
-  /* #1479: @64 = (@7*@67) */
-  w64  = (w07*w67);
-  /* #1480: @94 = (@94+@64) */
-  w94 += w64;
-  /* #1481: @94 = (@94/@12) */
-  w94 /= w12;
-  /* #1482: @64 = (@29*@66) */
-  w64  = (w29*w66);
-  /* #1483: @94 = (@94-@64) */
-  w94 -= w64;
-  /* #1484: @14 = mac(@17,@40,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w40+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1485: @64 = @34[4] */
-  for (rr=(&w64), cs=w34+4; cs!=w34+5; cs+=1) *rr++ = *cs;
-  /* #1486: @85 = @34[5] */
-  for (rr=(&w85), cs=w34+5; cs!=w34+6; cs+=1) *rr++ = *cs;
-  /* #1487: @58 = (-@85) */
-  w58 = (- w85 );
-  /* #1488: @86 = @34[6] */
-  for (rr=(&w86), cs=w34+6; cs!=w34+7; cs+=1) *rr++ = *cs;
-  /* #1489: @89 = (-@86) */
-  w89 = (- w86 );
-  /* #1490: @56 = @34[7] */
-  for (rr=(&w56), cs=w34+7; cs!=w34+8; cs+=1) *rr++ = *cs;
-  /* #1491: @76 = (-@56) */
-  w76 = (- w56 );
-  /* #1492: @40 = horzcat(@64, @58, @89, @76) */
-  rr=w40;
-  *rr++ = w64;
-  *rr++ = w58;
-  *rr++ = w89;
-  *rr++ = w76;
-  /* #1493: @40 = @40' */
-  /* #1494: @50 = horzcat(@85, @64, @76, @86) */
-  rr=w50;
-  *rr++ = w85;
-  *rr++ = w64;
-  *rr++ = w76;
-  *rr++ = w86;
-  /* #1495: @50 = @50' */
-  /* #1496: @51 = horzcat(@86, @56, @64, @58) */
-  rr=w51;
-  *rr++ = w86;
-  *rr++ = w56;
-  *rr++ = w64;
-  *rr++ = w58;
-  /* #1497: @51 = @51' */
-  /* #1498: @52 = horzcat(@56, @89, @85, @64) */
-  rr=w52;
-  *rr++ = w56;
-  *rr++ = w89;
-  *rr++ = w85;
-  *rr++ = w64;
-  /* #1499: @52 = @52' */
-  /* #1500: @46 = horzcat(@40, @50, @51, @52) */
-  rr=w46;
-  for (i=0, cs=w40; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w50; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w51; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w52; i<4; ++i) *rr++ = *cs++;
-  /* #1501: @20 = @46' */
-  for (i=0, rr=w20, cs=w46; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1502: @40 = mac(@20,@10,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w20+j, ct=w10+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1503: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #1504: @14 = (2.*@14) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1505: @56 = @14[1] */
-  for (rr=(&w56), cs=w14+1; cs!=w14+2; cs+=1) *rr++ = *cs;
-  /* #1506: @56 = (@2*@56) */
-  w56  = (w02*w56);
-  /* #1507: @89 = @14[2] */
-  for (rr=(&w89), cs=w14+2; cs!=w14+3; cs+=1) *rr++ = *cs;
-  /* #1508: @89 = (@2*@89) */
-  w89  = (w02*w89);
-  /* #1509: @85 = @14[3] */
-  for (rr=(&w85), cs=w14+3; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #1510: @85 = (@2*@85) */
-  w85  = (w02*w85);
-  /* #1511: @42 = vertcat(@88, @93, @94, @56, @89, @85) */
-  rr=w42;
-  *rr++ = w88;
-  *rr++ = w93;
-  *rr++ = w94;
-  *rr++ = w56;
-  *rr++ = w89;
-  *rr++ = w85;
-  /* #1512: @42 = @42' */
-  /* #1513: @44 = mac(@42,@43,@1) */
-  casadi_copy(w01, 6, w44);
-  for (i=0, rr=w44; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w42+j, ct=wr43+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1514: @44 = @44' */
-  /* #1515: @41 = mac(@42,@47,@1) */
-  casadi_copy(w01, 6, w41);
-  for (i=0, rr=w41; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w42+j, ct=w47+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1516: @41 = @41' */
-  /* #1517: @44 = (@44+@41) */
-  for (i=0, rr=w44, cs=w41; i<6; ++i) (*rr++) += (*cs++);
-  /* #1518: {@56, @89, @85, @64, @86, @58} = vertsplit(@44) */
-  w56 = w44[0];
-  w89 = w44[1];
-  w85 = w44[2];
-  w64 = w44[3];
-  w86 = w44[4];
-  w58 = w44[5];
-  /* #1519: @58 = (@2*@58) */
-  w58  = (w02*w58);
-  /* #1520: @14 = @13; (@14[3] += @58) */
-  casadi_copy(w13, 4, w14);
-  for (rr=w14+3, cs=(&w58); rr!=w14+4; rr+=1) *rr += *cs++;
-  /* #1521: @86 = (@2*@86) */
-  w86  = (w02*w86);
-  /* #1522: (@14[2] += @86) */
-  for (rr=w14+2, cs=(&w86); rr!=w14+3; rr+=1) *rr += *cs++;
-  /* #1523: @64 = (@2*@64) */
-  w64  = (w02*w64);
-  /* #1524: (@14[1] += @64) */
-  for (rr=w14+1, cs=(&w64); rr!=w14+2; rr+=1) *rr += *cs++;
-  /* #1525: @14 = (2.*@14) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1526: @20 = mac(@14,@15,@16) */
-  casadi_copy(w16, 16, w20);
-  for (i=0, rr=w20; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w14+j, ct=w15+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1527: @49 = (@49+@20) */
-  for (i=0, rr=w49, cs=w20; i<16; ++i) (*rr++) += (*cs++);
-  /* #1528: @20 = @49' */
-  for (i=0, rr=w20, cs=w49; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1529: {@40, @50, @51, @52} = horzsplit(@20) */
-  casadi_copy(w20, 4, w40);
-  casadi_copy(w20+4, 4, w50);
-  casadi_copy(w20+8, 4, w51);
-  casadi_copy(w20+12, 4, w52);
-  /* #1530: @52 = @52' */
-  /* #1531: {@64, @86, @58, @76} = horzsplit(@52) */
-  w64 = w52[0];
-  w86 = w52[1];
-  w58 = w52[2];
-  w76 = w52[3];
-  /* #1532: @34 = @4; (@34[4] += @76) */
-  casadi_copy(w04, 8, w34);
-  for (rr=w34+4, cs=(&w76); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1533: (@34[5] += @58) */
-  for (rr=w34+5, cs=(&w58); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1534: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #1535: (@34[6] += @86) */
-  for (rr=w34+6, cs=(&w86); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1536: (@34[7] += @64) */
-  for (rr=w34+7, cs=(&w64); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1537: @51 = @51' */
-  /* #1538: {@64, @86, @58, @76} = horzsplit(@51) */
-  w64 = w51[0];
-  w86 = w51[1];
-  w58 = w51[2];
-  w76 = w51[3];
-  /* #1539: @76 = (-@76) */
-  w76 = (- w76 );
-  /* #1540: (@34[5] += @76) */
-  for (rr=w34+5, cs=(&w76); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1541: (@34[4] += @58) */
-  for (rr=w34+4, cs=(&w58); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1542: (@34[7] += @86) */
-  for (rr=w34+7, cs=(&w86); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1543: (@34[6] += @64) */
-  for (rr=w34+6, cs=(&w64); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1544: @50 = @50' */
-  /* #1545: {@64, @86, @58, @76} = horzsplit(@50) */
-  w64 = w50[0];
-  w86 = w50[1];
-  w58 = w50[2];
-  w76 = w50[3];
-  /* #1546: (@34[6] += @76) */
-  for (rr=w34+6, cs=(&w76); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1547: @58 = (-@58) */
-  w58 = (- w58 );
-  /* #1548: (@34[7] += @58) */
-  for (rr=w34+7, cs=(&w58); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1549: (@34[4] += @86) */
-  for (rr=w34+4, cs=(&w86); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1550: (@34[5] += @64) */
-  for (rr=w34+5, cs=(&w64); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1551: @40 = @40' */
-  /* #1552: {@64, @86, @58, @76} = horzsplit(@40) */
-  w64 = w40[0];
-  w86 = w40[1];
-  w58 = w40[2];
-  w76 = w40[3];
-  /* #1553: @76 = (-@76) */
-  w76 = (- w76 );
-  /* #1554: (@34[7] += @76) */
-  for (rr=w34+7, cs=(&w76); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1555: @58 = (-@58) */
-  w58 = (- w58 );
-  /* #1556: (@34[6] += @58) */
-  for (rr=w34+6, cs=(&w58); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1557: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #1558: (@34[5] += @86) */
-  for (rr=w34+5, cs=(&w86); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1559: (@34[4] += @64) */
-  for (rr=w34+4, cs=(&w64); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1560: @40 = mac(@21,@14,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w21+j, ct=w14+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1561: @14 = mac(@46,@45,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w46+j, ct=w45+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1562: @40 = (@40+@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #1563: {@64, @86, @58, @76} = vertsplit(@40) */
-  w64 = w40[0];
-  w86 = w40[1];
-  w58 = w40[2];
-  w76 = w40[3];
-  /* #1564: @76 = (-@76) */
-  w76 = (- w76 );
-  /* #1565: @40 = @13; (@40[3] += @76) */
-  casadi_copy(w13, 4, w40);
-  for (rr=w40+3, cs=(&w76); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #1566: @58 = (-@58) */
-  w58 = (- w58 );
-  /* #1567: (@40[2] += @58) */
-  for (rr=w40+2, cs=(&w58); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #1568: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #1569: (@40[1] += @86) */
-  for (rr=w40+1, cs=(&w86); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #1570: (@40[0] += @64) */
-  for (rr=w40+0, cs=(&w64); rr!=w40+1; rr+=1) *rr += *cs++;
-  /* #1571: @64 = (@38*@70) */
-  w64  = (w38*w70);
-  /* #1572: @86 = (@85/@12) */
-  w86  = (w85/w12);
-  /* #1573: @58 = (@74*@66) */
-  w58  = (w74*w66);
-  /* #1574: @86 = (@86-@58) */
-  w86 -= w58;
-  /* #1575: @58 = (@7*@86) */
-  w58  = (w07*w86);
-  /* #1576: @64 = (@64+@58) */
-  w64 += w58;
-  /* #1577: (@40[3] += @64) */
-  for (rr=w40+3, cs=(&w64); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #1578: @64 = (@30*@70) */
-  w64  = (w30*w70);
-  /* #1579: @58 = (@89/@12) */
-  w58  = (w89/w12);
-  /* #1580: @76 = (@81*@66) */
-  w76  = (w81*w66);
-  /* #1581: @58 = (@58-@76) */
-  w58 -= w76;
-  /* #1582: @76 = (@7*@58) */
-  w76  = (w07*w58);
-  /* #1583: @64 = (@64+@76) */
-  w64 += w76;
-  /* #1584: (@40[2] += @64) */
-  for (rr=w40+2, cs=(&w64); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #1585: @70 = (@36*@70) */
-  w70  = (w36*w70);
-  /* #1586: @64 = (@56/@12) */
-  w64  = (w56/w12);
-  /* #1587: @76 = (@82*@66) */
-  w76  = (w82*w66);
-  /* #1588: @64 = (@64-@76) */
-  w64 -= w76;
-  /* #1589: @76 = (@7*@64) */
-  w76  = (w07*w64);
-  /* #1590: @70 = (@70+@76) */
-  w70 += w76;
-  /* #1591: (@40[1] += @70) */
-  for (rr=w40+1, cs=(&w70); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #1592: @70 = (@66/@32) */
-  w70  = (w66/w32);
-  /* #1593: @76 = (@84*@66) */
-  w76  = (w84*w66);
-  /* #1594: @77 = (@9*@63) */
-  w77  = (w09*w63);
-  /* #1595: @76 = (@76+@77) */
-  w76 += w77;
-  /* #1596: @77 = (@83*@76) */
-  w77  = (w83*w76);
-  /* #1597: @70 = (@70-@77) */
-  w70 -= w77;
-  /* #1598: @70 = (@53*@70) */
-  w70  = (w53*w70);
-  /* #1599: @67 = (@38*@67) */
-  w67  = (w38*w67);
-  /* #1600: @86 = (@28*@86) */
-  w86  = (w28*w86);
-  /* #1601: @67 = (@67+@86) */
-  w67 += w86;
-  /* #1602: @67 = (@2*@67) */
-  w67  = (w02*w67);
-  /* #1603: @68 = (@30*@68) */
-  w68  = (w30*w68);
-  /* #1604: @58 = (@26*@58) */
-  w58  = (w26*w58);
-  /* #1605: @68 = (@68+@58) */
-  w68 += w58;
-  /* #1606: @68 = (@2*@68) */
-  w68  = (w02*w68);
-  /* #1607: @67 = (@67+@68) */
-  w67 += w68;
-  /* #1608: @78 = (@36*@78) */
-  w78  = (w36*w78);
-  /* #1609: @64 = (@8*@64) */
-  w64  = (w08*w64);
-  /* #1610: @78 = (@78+@64) */
-  w78 += w64;
-  /* #1611: @78 = (@2*@78) */
-  w78  = (w02*w78);
-  /* #1612: @67 = (@67+@78) */
-  w67 += w78;
-  /* #1613: @67 = (2.*@67) */
-  w67 = (2.* w67 );
-  /* #1614: @78 = (@39*@67) */
-  w78  = (w39*w67);
-  /* #1615: @70 = (@70+@78) */
-  w70 += w78;
-  /* #1616: @70 = (-@70) */
-  w70 = (- w70 );
-  /* #1617: (@40[0] += @70) */
-  for (rr=w40+0, cs=(&w70); rr!=w40+1; rr+=1) *rr += *cs++;
-  /* #1618: @94 = (@94/@12) */
-  w94 /= w12;
-  /* #1619: @70 = (@62*@66) */
-  w70  = (w62*w66);
-  /* #1620: @94 = (@94-@70) */
-  w94 -= w70;
-  /* #1621: @94 = (@0*@94) */
-  w94  = (w00*w94);
-  /* #1622: @85 = (@29*@85) */
-  w85  = (w29*w85);
-  /* #1623: @94 = (@94+@85) */
-  w94 += w85;
-  /* #1624: @94 = (-@94) */
-  w94 = (- w94 );
-  /* #1625: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #1626: @85 = (@73*@66) */
-  w85  = (w73*w66);
-  /* #1627: @93 = (@93-@85) */
-  w93 -= w85;
-  /* #1628: @93 = (@37*@93) */
-  w93  = (w37*w93);
-  /* #1629: @89 = (@27*@89) */
-  w89  = (w27*w89);
-  /* #1630: @93 = (@93+@89) */
-  w93 += w89;
-  /* #1631: @94 = (@94-@93) */
-  w94 -= w93;
-  /* #1632: @88 = (@88/@12) */
-  w88 /= w12;
-  /* #1633: @93 = (@59*@66) */
-  w93  = (w59*w66);
-  /* #1634: @88 = (@88-@93) */
-  w88 -= w93;
-  /* #1635: @88 = (@31*@88) */
-  w88  = (w31*w88);
-  /* #1636: @56 = (@25*@56) */
-  w56  = (w25*w56);
-  /* #1637: @88 = (@88+@56) */
-  w88 += w56;
-  /* #1638: @94 = (@94-@88) */
-  w94 -= w88;
-  /* #1639: @63 = (@63/@32) */
-  w63 /= w32;
-  /* #1640: @76 = (@60*@76) */
-  w76  = (w60*w76);
-  /* #1641: @63 = (@63-@76) */
-  w63 -= w76;
-  /* #1642: @63 = (@53*@63) */
-  w63  = (w53*w63);
-  /* #1643: @67 = (@55*@67) */
-  w67  = (w55*w67);
-  /* #1644: @63 = (@63+@67) */
-  w63 += w67;
-  /* #1645: @94 = (@94+@63) */
-  w94 += w63;
-  /* #1646: @94 = (@94/@12) */
-  w94 /= w12;
-  /* #1647: @66 = (@69*@66) */
-  w66  = (w69*w66);
-  /* #1648: @94 = (@94-@66) */
-  w94 -= w66;
-  /* #1649: @35 = (@3*@94) */
-  for (i=0, rr=w35, cr=w03; i<3; ++i) (*rr++)  = ((*cr++)*w94);
-  /* #1650: @87 = (@54*@87) */
-  for (i=0, rr=w87, cs=w87; i<3; ++i) (*rr++)  = (w54*(*cs++));
-  /* #1651: @35 = (@35+@87) */
-  for (i=0, rr=w35, cs=w87; i<3; ++i) (*rr++) += (*cs++);
-  /* #1652: (@40[1:4] += @35) */
-  for (rr=w40+1, cs=w35; rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #1653: @14 = (@11?@40:0) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #1654: @40 = (-@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (- *cs++ );
-  /* #1655: @40 = (@6?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #1656: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #1657: (@34[:4] += @14) */
-  for (rr=w34+0, cs=w14; rr!=w34+4; rr+=1) *rr += *cs++;
-  /* #1658: @5 = mac(@23,@34,@4) */
-  casadi_copy(w04, 8, w05);
-  for (i=0, rr=w05; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w23+j, ct=w34+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
-  /* #1659: @57 = @33; (@57[:8] += @5) */
-  casadi_copy(w33, 14, w57);
-  for (rr=w57+0, cs=w05; rr!=w57+8; rr+=1) *rr += *cs++;
-  /* #1660: {@94, @66, @63, @67, @76, @88, @56, @93, @89, @85, @70, @78, @64, @68} = vertsplit(@57) */
-  w94 = w57[0];
-  w66 = w57[1];
-  w63 = w57[2];
-  w67 = w57[3];
-  w76 = w57[4];
-  w88 = w57[5];
-  w56 = w57[6];
-  w93 = w57[7];
-  w89 = w57[8];
-  w85 = w57[9];
-  w70 = w57[10];
-  w78 = w57[11];
-  w64 = w57[12];
-  w68 = w57[13];
-  /* #1661: @57 = vertcat(@72, @72, @72, @72, @94, @66, @63, @67, @76, @88, @56, @93, @89, @85, @70, @78, @64, @68) */
-  rr=w57;
-  *rr++ = w94;
-  *rr++ = w66;
-  *rr++ = w63;
-  *rr++ = w67;
-  *rr++ = w76;
-  *rr++ = w88;
-  *rr++ = w56;
-  *rr++ = w93;
-  *rr++ = w89;
-  *rr++ = w85;
-  *rr++ = w70;
-  *rr++ = w78;
-  *rr++ = w64;
-  *rr++ = w68;
-  /* #1662: @5 = @57[:8] */
-  for (rr=w05, cs=w57+0; cs!=w57+8; cs+=1) *rr++ = *cs;
-  /* #1663: (@71[56:64] = @5) */
-  for (rr=w71+56, cs=w05; rr!=w71+64; rr+=1) *rr = *cs++;
-  /* #1664: (@71[21:85:8] = @5) */
-  for (rr=w71+21, cs=w05; rr!=w71+85; rr+=8) *rr = *cs++;
-  /* #1665: @94 = ones(18x1,1nz) */
-  w94 = 1.;
-  /* #1666: {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, @66, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@94) */
-  w66 = w94;
-  /* #1667: @66 = sparsity_cast(@66) */
-  /* #1668: @5 = mac(@24,@66,@4) */
-  casadi_copy(w04, 8, w05);
-  casadi_mtimes(w24, casadi_s5, (&w66), casadi_s22, w05, casadi_s3, w, 0);
-  /* #1669: @14 = @5[:4] */
-  for (rr=w14, cs=w05+0; cs!=w05+4; cs+=1) *rr++ = *cs;
-  /* #1670: @40 = (-@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) *rr++ = (- *cs++ );
-  /* #1671: @40 = (@6?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #1672: @14 = (@11?@14:0) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #1673: @40 = (@40+@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #1674: @66 = @40[0] */
-  for (rr=(&w66), cs=w40+0; cs!=w40+1; cs+=1) *rr++ = *cs;
-  /* #1675: @94 = @40[1] */
-  for (rr=(&w94), cs=w40+1; cs!=w40+2; cs+=1) *rr++ = *cs;
-  /* #1676: @63 = (-@94) */
-  w63 = (- w94 );
-  /* #1677: @67 = @40[2] */
-  for (rr=(&w67), cs=w40+2; cs!=w40+3; cs+=1) *rr++ = *cs;
-  /* #1678: @76 = (-@67) */
-  w76 = (- w67 );
-  /* #1679: @88 = @40[3] */
-  for (rr=(&w88), cs=w40+3; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #1680: @56 = (-@88) */
-  w56 = (- w88 );
-  /* #1681: @14 = vertcat(@66, @63, @76, @56) */
-  rr=w14;
-  *rr++ = w66;
-  *rr++ = w63;
-  *rr++ = w76;
-  *rr++ = w56;
-  /* #1682: @50 = @14' */
-  casadi_copy(w14, 4, w50);
-  /* #1683: @46 = mac(@45,@50,@16) */
-  casadi_copy(w16, 16, w46);
-  for (i=0, rr=w46; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w45+j, ct=w50+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1684: @35 = @40[1:4] */
-  for (rr=w35, cs=w40+1; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #1685: @63 = dot(@3, @35) */
-  w63 = casadi_dot(3, w03, w35);
-  /* #1686: @63 = (@63/@12) */
-  w63 /= w12;
-  /* #1687: @76 = (@55*@63) */
-  w76  = (w55*w63);
-  /* #1688: @56 = (@39*@66) */
-  w56  = (w39*w66);
-  /* #1689: @76 = (@76-@56) */
-  w76 -= w56;
-  /* #1690: @76 = (2.*@76) */
-  w76 = (2.* w76 );
-  /* #1691: @76 = (@2*@76) */
-  w76  = (w02*w76);
-  /* #1692: @56 = (@8*@76) */
-  w56  = (w08*w76);
-  /* #1693: @93 = (@7*@94) */
-  w93  = (w07*w94);
-  /* #1694: @56 = (@56+@93) */
-  w56 += w93;
-  /* #1695: @56 = (@56/@12) */
-  w56 /= w12;
-  /* #1696: @93 = (@25*@63) */
-  w93  = (w25*w63);
-  /* #1697: @56 = (@56-@93) */
-  w56 -= w93;
-  /* #1698: @93 = (@26*@76) */
-  w93  = (w26*w76);
-  /* #1699: @89 = (@7*@67) */
-  w89  = (w07*w67);
-  /* #1700: @93 = (@93+@89) */
-  w93 += w89;
-  /* #1701: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #1702: @89 = (@27*@63) */
-  w89  = (w27*w63);
-  /* #1703: @93 = (@93-@89) */
-  w93 -= w89;
-  /* #1704: @89 = (@28*@76) */
-  w89  = (w28*w76);
-  /* #1705: @85 = (@7*@88) */
-  w85  = (w07*w88);
-  /* #1706: @89 = (@89+@85) */
-  w89 += w85;
-  /* #1707: @89 = (@89/@12) */
-  w89 /= w12;
-  /* #1708: @85 = (@29*@63) */
-  w85  = (w29*w63);
-  /* #1709: @89 = (@89-@85) */
-  w89 -= w85;
-  /* #1710: @40 = mac(@17,@14,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w14+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1711: @85 = @5[4] */
-  for (rr=(&w85), cs=w05+4; cs!=w05+5; cs+=1) *rr++ = *cs;
-  /* #1712: @70 = @5[5] */
-  for (rr=(&w70), cs=w05+5; cs!=w05+6; cs+=1) *rr++ = *cs;
-  /* #1713: @78 = (-@70) */
-  w78 = (- w70 );
-  /* #1714: @64 = @5[6] */
-  for (rr=(&w64), cs=w05+6; cs!=w05+7; cs+=1) *rr++ = *cs;
-  /* #1715: @68 = (-@64) */
-  w68 = (- w64 );
-  /* #1716: @58 = @5[7] */
-  for (rr=(&w58), cs=w05+7; cs!=w05+8; cs+=1) *rr++ = *cs;
-  /* #1717: @86 = (-@58) */
-  w86 = (- w58 );
-  /* #1718: @14 = horzcat(@85, @78, @68, @86) */
-  rr=w14;
-  *rr++ = w85;
-  *rr++ = w78;
-  *rr++ = w68;
-  *rr++ = w86;
-  /* #1719: @14 = @14' */
-  /* #1720: @50 = horzcat(@70, @85, @86, @64) */
-  rr=w50;
-  *rr++ = w70;
-  *rr++ = w85;
-  *rr++ = w86;
-  *rr++ = w64;
-  /* #1721: @50 = @50' */
-  /* #1722: @51 = horzcat(@64, @58, @85, @78) */
-  rr=w51;
-  *rr++ = w64;
-  *rr++ = w58;
-  *rr++ = w85;
-  *rr++ = w78;
-  /* #1723: @51 = @51' */
-  /* #1724: @52 = horzcat(@58, @68, @70, @85) */
-  rr=w52;
-  *rr++ = w58;
-  *rr++ = w68;
-  *rr++ = w70;
-  *rr++ = w85;
-  /* #1725: @52 = @52' */
-  /* #1726: @20 = horzcat(@14, @50, @51, @52) */
-  rr=w20;
-  for (i=0, cs=w14; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w50; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w51; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w52; i<4; ++i) *rr++ = *cs++;
-  /* #1727: @49 = @20' */
-  for (i=0, rr=w49, cs=w20; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1728: @14 = mac(@49,@10,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w49+j, ct=w10+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1729: @40 = (@40+@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #1730: @40 = (2.*@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1731: @58 = @40[1] */
-  for (rr=(&w58), cs=w40+1; cs!=w40+2; cs+=1) *rr++ = *cs;
-  /* #1732: @58 = (@2*@58) */
-  w58  = (w02*w58);
-  /* #1733: @68 = @40[2] */
-  for (rr=(&w68), cs=w40+2; cs!=w40+3; cs+=1) *rr++ = *cs;
-  /* #1734: @68 = (@2*@68) */
-  w68  = (w02*w68);
-  /* #1735: @70 = @40[3] */
-  for (rr=(&w70), cs=w40+3; cs!=w40+4; cs+=1) *rr++ = *cs;
-  /* #1736: @70 = (@2*@70) */
-  w70  = (w02*w70);
-  /* #1737: @44 = vertcat(@56, @93, @89, @58, @68, @70) */
-  rr=w44;
-  *rr++ = w56;
-  *rr++ = w93;
-  *rr++ = w89;
-  *rr++ = w58;
-  *rr++ = w68;
-  *rr++ = w70;
-  /* #1738: @44 = @44' */
-  /* #1739: @41 = mac(@44,@43,@1) */
-  casadi_copy(w01, 6, w41);
-  for (i=0, rr=w41; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w44+j, ct=wr43+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1740: @41 = @41' */
-  /* #1741: @42 = mac(@44,@47,@1) */
-  casadi_copy(w01, 6, w42);
-  for (i=0, rr=w42; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w44+j, ct=w47+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1742: @42 = @42' */
-  /* #1743: @41 = (@41+@42) */
-  for (i=0, rr=w41, cs=w42; i<6; ++i) (*rr++) += (*cs++);
-  /* #1744: {@58, @68, @70, @85, @64, @78} = vertsplit(@41) */
-  w58 = w41[0];
-  w68 = w41[1];
-  w70 = w41[2];
-  w85 = w41[3];
-  w64 = w41[4];
-  w78 = w41[5];
-  /* #1745: @78 = (@2*@78) */
-  w78  = (w02*w78);
-  /* #1746: @40 = @13; (@40[3] += @78) */
-  casadi_copy(w13, 4, w40);
-  for (rr=w40+3, cs=(&w78); rr!=w40+4; rr+=1) *rr += *cs++;
-  /* #1747: @64 = (@2*@64) */
-  w64  = (w02*w64);
-  /* #1748: (@40[2] += @64) */
-  for (rr=w40+2, cs=(&w64); rr!=w40+3; rr+=1) *rr += *cs++;
-  /* #1749: @85 = (@2*@85) */
-  w85  = (w02*w85);
-  /* #1750: (@40[1] += @85) */
-  for (rr=w40+1, cs=(&w85); rr!=w40+2; rr+=1) *rr += *cs++;
-  /* #1751: @40 = (2.*@40) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1752: @49 = mac(@40,@15,@16) */
-  casadi_copy(w16, 16, w49);
-  for (i=0, rr=w49; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w40+j, ct=w15+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1753: @46 = (@46+@49) */
-  for (i=0, rr=w46, cs=w49; i<16; ++i) (*rr++) += (*cs++);
-  /* #1754: @49 = @46' */
-  for (i=0, rr=w49, cs=w46; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1755: {@14, @50, @51, @52} = horzsplit(@49) */
-  casadi_copy(w49, 4, w14);
-  casadi_copy(w49+4, 4, w50);
-  casadi_copy(w49+8, 4, w51);
-  casadi_copy(w49+12, 4, w52);
-  /* #1756: @52 = @52' */
-  /* #1757: {@85, @64, @78, @86} = horzsplit(@52) */
-  w85 = w52[0];
-  w64 = w52[1];
-  w78 = w52[2];
-  w86 = w52[3];
-  /* #1758: @5 = @4; (@5[4] += @86) */
-  casadi_copy(w04, 8, w05);
-  for (rr=w05+4, cs=(&w86); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #1759: (@5[5] += @78) */
-  for (rr=w05+5, cs=(&w78); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #1760: @64 = (-@64) */
-  w64 = (- w64 );
-  /* #1761: (@5[6] += @64) */
-  for (rr=w05+6, cs=(&w64); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #1762: (@5[7] += @85) */
-  for (rr=w05+7, cs=(&w85); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #1763: @51 = @51' */
-  /* #1764: {@85, @64, @78, @86} = horzsplit(@51) */
-  w85 = w51[0];
-  w64 = w51[1];
-  w78 = w51[2];
-  w86 = w51[3];
-  /* #1765: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #1766: (@5[5] += @86) */
-  for (rr=w05+5, cs=(&w86); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #1767: (@5[4] += @78) */
-  for (rr=w05+4, cs=(&w78); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #1768: (@5[7] += @64) */
-  for (rr=w05+7, cs=(&w64); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #1769: (@5[6] += @85) */
-  for (rr=w05+6, cs=(&w85); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #1770: @50 = @50' */
-  /* #1771: {@85, @64, @78, @86} = horzsplit(@50) */
-  w85 = w50[0];
-  w64 = w50[1];
-  w78 = w50[2];
-  w86 = w50[3];
-  /* #1772: (@5[6] += @86) */
-  for (rr=w05+6, cs=(&w86); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #1773: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #1774: (@5[7] += @78) */
-  for (rr=w05+7, cs=(&w78); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #1775: (@5[4] += @64) */
-  for (rr=w05+4, cs=(&w64); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #1776: (@5[5] += @85) */
-  for (rr=w05+5, cs=(&w85); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #1777: @14 = @14' */
-  /* #1778: {@85, @64, @78, @86} = horzsplit(@14) */
-  w85 = w14[0];
-  w64 = w14[1];
-  w78 = w14[2];
-  w86 = w14[3];
-  /* #1779: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #1780: (@5[7] += @86) */
-  for (rr=w05+7, cs=(&w86); rr!=w05+8; rr+=1) *rr += *cs++;
-  /* #1781: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #1782: (@5[6] += @78) */
-  for (rr=w05+6, cs=(&w78); rr!=w05+7; rr+=1) *rr += *cs++;
-  /* #1783: @64 = (-@64) */
-  w64 = (- w64 );
-  /* #1784: (@5[5] += @64) */
-  for (rr=w05+5, cs=(&w64); rr!=w05+6; rr+=1) *rr += *cs++;
-  /* #1785: (@5[4] += @85) */
-  for (rr=w05+4, cs=(&w85); rr!=w05+5; rr+=1) *rr += *cs++;
-  /* #1786: @14 = mac(@21,@40,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w21+j, ct=w40+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1787: @40 = mac(@20,@45,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w20+j, ct=w45+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1788: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #1789: {@85, @64, @78, @86} = vertsplit(@14) */
-  w85 = w14[0];
-  w64 = w14[1];
-  w78 = w14[2];
-  w86 = w14[3];
-  /* #1790: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #1791: @14 = @13; (@14[3] += @86) */
-  casadi_copy(w13, 4, w14);
-  for (rr=w14+3, cs=(&w86); rr!=w14+4; rr+=1) *rr += *cs++;
-  /* #1792: @78 = (-@78) */
-  w78 = (- w78 );
-  /* #1793: (@14[2] += @78) */
-  for (rr=w14+2, cs=(&w78); rr!=w14+3; rr+=1) *rr += *cs++;
-  /* #1794: @64 = (-@64) */
-  w64 = (- w64 );
-  /* #1795: (@14[1] += @64) */
-  for (rr=w14+1, cs=(&w64); rr!=w14+2; rr+=1) *rr += *cs++;
-  /* #1796: (@14[0] += @85) */
-  for (rr=w14+0, cs=(&w85); rr!=w14+1; rr+=1) *rr += *cs++;
-  /* #1797: @85 = (@38*@76) */
-  w85  = (w38*w76);
-  /* #1798: @64 = (@70/@12) */
-  w64  = (w70/w12);
-  /* #1799: @78 = (@74*@63) */
-  w78  = (w74*w63);
-  /* #1800: @64 = (@64-@78) */
-  w64 -= w78;
-  /* #1801: @78 = (@7*@64) */
-  w78  = (w07*w64);
-  /* #1802: @85 = (@85+@78) */
-  w85 += w78;
-  /* #1803: (@14[3] += @85) */
-  for (rr=w14+3, cs=(&w85); rr!=w14+4; rr+=1) *rr += *cs++;
-  /* #1804: @85 = (@30*@76) */
-  w85  = (w30*w76);
-  /* #1805: @78 = (@68/@12) */
-  w78  = (w68/w12);
-  /* #1806: @86 = (@81*@63) */
-  w86  = (w81*w63);
-  /* #1807: @78 = (@78-@86) */
-  w78 -= w86;
-  /* #1808: @86 = (@7*@78) */
-  w86  = (w07*w78);
-  /* #1809: @85 = (@85+@86) */
-  w85 += w86;
-  /* #1810: (@14[2] += @85) */
-  for (rr=w14+2, cs=(&w85); rr!=w14+3; rr+=1) *rr += *cs++;
-  /* #1811: @76 = (@36*@76) */
-  w76  = (w36*w76);
-  /* #1812: @85 = (@58/@12) */
-  w85  = (w58/w12);
-  /* #1813: @86 = (@82*@63) */
-  w86  = (w82*w63);
-  /* #1814: @85 = (@85-@86) */
-  w85 -= w86;
-  /* #1815: @86 = (@7*@85) */
-  w86  = (w07*w85);
-  /* #1816: @76 = (@76+@86) */
-  w76 += w86;
-  /* #1817: (@14[1] += @76) */
-  for (rr=w14+1, cs=(&w76); rr!=w14+2; rr+=1) *rr += *cs++;
-  /* #1818: @76 = (@63/@32) */
-  w76  = (w63/w32);
-  /* #1819: @86 = (@84*@63) */
-  w86  = (w84*w63);
-  /* #1820: @77 = (@9*@66) */
-  w77  = (w09*w66);
-  /* #1821: @86 = (@86+@77) */
-  w86 += w77;
-  /* #1822: @77 = (@83*@86) */
-  w77  = (w83*w86);
-  /* #1823: @76 = (@76-@77) */
-  w76 -= w77;
-  /* #1824: @76 = (@53*@76) */
-  w76  = (w53*w76);
-  /* #1825: @88 = (@38*@88) */
-  w88  = (w38*w88);
-  /* #1826: @64 = (@28*@64) */
-  w64  = (w28*w64);
-  /* #1827: @88 = (@88+@64) */
-  w88 += w64;
-  /* #1828: @88 = (@2*@88) */
-  w88  = (w02*w88);
-  /* #1829: @67 = (@30*@67) */
-  w67  = (w30*w67);
-  /* #1830: @78 = (@26*@78) */
-  w78  = (w26*w78);
-  /* #1831: @67 = (@67+@78) */
-  w67 += w78;
-  /* #1832: @67 = (@2*@67) */
-  w67  = (w02*w67);
-  /* #1833: @88 = (@88+@67) */
-  w88 += w67;
-  /* #1834: @94 = (@36*@94) */
-  w94  = (w36*w94);
-  /* #1835: @85 = (@8*@85) */
-  w85  = (w08*w85);
-  /* #1836: @94 = (@94+@85) */
-  w94 += w85;
-  /* #1837: @94 = (@2*@94) */
-  w94  = (w02*w94);
-  /* #1838: @88 = (@88+@94) */
-  w88 += w94;
-  /* #1839: @88 = (2.*@88) */
-  w88 = (2.* w88 );
-  /* #1840: @94 = (@39*@88) */
-  w94  = (w39*w88);
-  /* #1841: @76 = (@76+@94) */
-  w76 += w94;
-  /* #1842: @76 = (-@76) */
-  w76 = (- w76 );
-  /* #1843: (@14[0] += @76) */
-  for (rr=w14+0, cs=(&w76); rr!=w14+1; rr+=1) *rr += *cs++;
-  /* #1844: @89 = (@89/@12) */
-  w89 /= w12;
-  /* #1845: @76 = (@62*@63) */
-  w76  = (w62*w63);
-  /* #1846: @89 = (@89-@76) */
-  w89 -= w76;
-  /* #1847: @89 = (@0*@89) */
-  w89  = (w00*w89);
-  /* #1848: @70 = (@29*@70) */
-  w70  = (w29*w70);
-  /* #1849: @89 = (@89+@70) */
-  w89 += w70;
-  /* #1850: @89 = (-@89) */
-  w89 = (- w89 );
-  /* #1851: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #1852: @70 = (@73*@63) */
-  w70  = (w73*w63);
-  /* #1853: @93 = (@93-@70) */
-  w93 -= w70;
-  /* #1854: @93 = (@37*@93) */
-  w93  = (w37*w93);
-  /* #1855: @68 = (@27*@68) */
-  w68  = (w27*w68);
-  /* #1856: @93 = (@93+@68) */
-  w93 += w68;
-  /* #1857: @89 = (@89-@93) */
-  w89 -= w93;
-  /* #1858: @56 = (@56/@12) */
-  w56 /= w12;
-  /* #1859: @93 = (@59*@63) */
-  w93  = (w59*w63);
-  /* #1860: @56 = (@56-@93) */
-  w56 -= w93;
-  /* #1861: @56 = (@31*@56) */
-  w56  = (w31*w56);
-  /* #1862: @58 = (@25*@58) */
-  w58  = (w25*w58);
-  /* #1863: @56 = (@56+@58) */
-  w56 += w58;
-  /* #1864: @89 = (@89-@56) */
-  w89 -= w56;
-  /* #1865: @66 = (@66/@32) */
-  w66 /= w32;
-  /* #1866: @86 = (@60*@86) */
-  w86  = (w60*w86);
-  /* #1867: @66 = (@66-@86) */
-  w66 -= w86;
-  /* #1868: @66 = (@53*@66) */
-  w66  = (w53*w66);
-  /* #1869: @88 = (@55*@88) */
-  w88  = (w55*w88);
-  /* #1870: @66 = (@66+@88) */
-  w66 += w88;
-  /* #1871: @89 = (@89+@66) */
-  w89 += w66;
-  /* #1872: @89 = (@89/@12) */
-  w89 /= w12;
-  /* #1873: @63 = (@69*@63) */
-  w63  = (w69*w63);
-  /* #1874: @89 = (@89-@63) */
-  w89 -= w63;
-  /* #1875: @87 = (@3*@89) */
-  for (i=0, rr=w87, cr=w03; i<3; ++i) (*rr++)  = ((*cr++)*w89);
-  /* #1876: @35 = (@54*@35) */
-  for (i=0, rr=w35, cs=w35; i<3; ++i) (*rr++)  = (w54*(*cs++));
-  /* #1877: @87 = (@87+@35) */
-  for (i=0, rr=w87, cs=w35; i<3; ++i) (*rr++) += (*cs++);
-  /* #1878: (@14[1:4] += @87) */
-  for (rr=w14+1, cs=w87; rr!=w14+4; rr+=1) *rr += *cs++;
-  /* #1879: @40 = (@11?@14:0) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #1880: @14 = (-@14) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) *rr++ = (- *cs++ );
-  /* #1881: @14 = (@6?@14:0) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #1882: @40 = (@40+@14) */
-  for (i=0, rr=w40, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #1883: (@5[:4] += @40) */
-  for (rr=w05+0, cs=w40; rr!=w05+4; rr+=1) *rr += *cs++;
-  /* #1884: @34 = mac(@23,@5,@4) */
-  casadi_copy(w04, 8, w34);
-  for (i=0, rr=w34; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w23+j, ct=w05+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
-  /* #1885: @57 = @33; (@57[:8] += @34) */
-  casadi_copy(w33, 14, w57);
-  for (rr=w57+0, cs=w34; rr!=w57+8; rr+=1) *rr += *cs++;
-  /* #1886: {@89, @63, @66, @88, @86, @56, @58, @93, @68, @70, @76, @94, @85, @67} = vertsplit(@57) */
-  w89 = w57[0];
-  w63 = w57[1];
-  w66 = w57[2];
-  w88 = w57[3];
-  w86 = w57[4];
-  w56 = w57[5];
-  w58 = w57[6];
-  w93 = w57[7];
-  w68 = w57[8];
-  w70 = w57[9];
-  w76 = w57[10];
-  w94 = w57[11];
-  w85 = w57[12];
-  w67 = w57[13];
-  /* #1887: @57 = vertcat(@72, @72, @72, @72, @89, @63, @66, @88, @86, @56, @58, @93, @68, @70, @76, @94, @85, @67) */
-  rr=w57;
-  *rr++ = w89;
-  *rr++ = w63;
-  *rr++ = w66;
-  *rr++ = w88;
-  *rr++ = w86;
-  *rr++ = w56;
-  *rr++ = w58;
-  *rr++ = w93;
-  *rr++ = w68;
-  *rr++ = w70;
-  *rr++ = w76;
-  *rr++ = w94;
-  *rr++ = w85;
-  *rr++ = w67;
-  /* #1888: @34 = @57[:8] */
-  for (rr=w34, cs=w57+0; cs!=w57+8; cs+=1) *rr++ = *cs;
-  /* #1889: (@71[64:72] = @34) */
-  for (rr=w71+64, cs=w34; rr!=w71+72; rr+=1) *rr = *cs++;
-  /* #1890: (@71[22:86:8] = @34) */
-  for (rr=w71+22, cs=w34; rr!=w71+86; rr+=8) *rr = *cs++;
-  /* #1891: @89 = ones(18x1,1nz) */
-  w89 = 1.;
-  /* #1892: {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, @63, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@89) */
-  w63 = w89;
-  /* #1893: @63 = sparsity_cast(@63) */
-  /* #1894: @34 = mac(@24,@63,@4) */
-  casadi_copy(w04, 8, w34);
-  casadi_mtimes(w24, casadi_s5, (&w63), casadi_s23, w34, casadi_s3, w, 0);
-  /* #1895: @40 = @34[:4] */
-  for (rr=w40, cs=w34+0; cs!=w34+4; cs+=1) *rr++ = *cs;
-  /* #1896: @14 = (-@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) *rr++ = (- *cs++ );
-  /* #1897: @14 = (@6?@14:0) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #1898: @40 = (@11?@40:0) */
-  for (i=0, rr=w40, cs=w40; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #1899: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #1900: @63 = @14[0] */
-  for (rr=(&w63), cs=w14+0; cs!=w14+1; cs+=1) *rr++ = *cs;
-  /* #1901: @89 = @14[1] */
-  for (rr=(&w89), cs=w14+1; cs!=w14+2; cs+=1) *rr++ = *cs;
-  /* #1902: @66 = (-@89) */
-  w66 = (- w89 );
-  /* #1903: @88 = @14[2] */
-  for (rr=(&w88), cs=w14+2; cs!=w14+3; cs+=1) *rr++ = *cs;
-  /* #1904: @86 = (-@88) */
-  w86 = (- w88 );
-  /* #1905: @56 = @14[3] */
-  for (rr=(&w56), cs=w14+3; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #1906: @58 = (-@56) */
-  w58 = (- w56 );
-  /* #1907: @40 = vertcat(@63, @66, @86, @58) */
-  rr=w40;
-  *rr++ = w63;
-  *rr++ = w66;
-  *rr++ = w86;
-  *rr++ = w58;
-  /* #1908: @50 = @40' */
-  casadi_copy(w40, 4, w50);
-  /* #1909: @20 = mac(@45,@50,@16) */
-  casadi_copy(w16, 16, w20);
-  for (i=0, rr=w20; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w45+j, ct=w50+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1910: @87 = @14[1:4] */
-  for (rr=w87, cs=w14+1; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #1911: @66 = dot(@3, @87) */
-  w66 = casadi_dot(3, w03, w87);
-  /* #1912: @66 = (@66/@12) */
-  w66 /= w12;
-  /* #1913: @86 = (@55*@66) */
-  w86  = (w55*w66);
-  /* #1914: @58 = (@39*@63) */
-  w58  = (w39*w63);
-  /* #1915: @86 = (@86-@58) */
-  w86 -= w58;
-  /* #1916: @86 = (2.*@86) */
-  w86 = (2.* w86 );
-  /* #1917: @86 = (@2*@86) */
-  w86  = (w02*w86);
-  /* #1918: @58 = (@8*@86) */
-  w58  = (w08*w86);
-  /* #1919: @93 = (@7*@89) */
-  w93  = (w07*w89);
-  /* #1920: @58 = (@58+@93) */
-  w58 += w93;
-  /* #1921: @58 = (@58/@12) */
-  w58 /= w12;
-  /* #1922: @93 = (@25*@66) */
-  w93  = (w25*w66);
-  /* #1923: @58 = (@58-@93) */
-  w58 -= w93;
-  /* #1924: @93 = (@26*@86) */
-  w93  = (w26*w86);
-  /* #1925: @68 = (@7*@88) */
-  w68  = (w07*w88);
-  /* #1926: @93 = (@93+@68) */
-  w93 += w68;
-  /* #1927: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #1928: @68 = (@27*@66) */
-  w68  = (w27*w66);
-  /* #1929: @93 = (@93-@68) */
-  w93 -= w68;
-  /* #1930: @68 = (@28*@86) */
-  w68  = (w28*w86);
-  /* #1931: @70 = (@7*@56) */
-  w70  = (w07*w56);
-  /* #1932: @68 = (@68+@70) */
-  w68 += w70;
-  /* #1933: @68 = (@68/@12) */
-  w68 /= w12;
-  /* #1934: @70 = (@29*@66) */
-  w70  = (w29*w66);
-  /* #1935: @68 = (@68-@70) */
-  w68 -= w70;
-  /* #1936: @14 = mac(@17,@40,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w40+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1937: @70 = @34[4] */
-  for (rr=(&w70), cs=w34+4; cs!=w34+5; cs+=1) *rr++ = *cs;
-  /* #1938: @76 = @34[5] */
-  for (rr=(&w76), cs=w34+5; cs!=w34+6; cs+=1) *rr++ = *cs;
-  /* #1939: @94 = (-@76) */
-  w94 = (- w76 );
-  /* #1940: @85 = @34[6] */
-  for (rr=(&w85), cs=w34+6; cs!=w34+7; cs+=1) *rr++ = *cs;
-  /* #1941: @67 = (-@85) */
-  w67 = (- w85 );
-  /* #1942: @78 = @34[7] */
-  for (rr=(&w78), cs=w34+7; cs!=w34+8; cs+=1) *rr++ = *cs;
-  /* #1943: @64 = (-@78) */
-  w64 = (- w78 );
-  /* #1944: @40 = horzcat(@70, @94, @67, @64) */
-  rr=w40;
-  *rr++ = w70;
-  *rr++ = w94;
-  *rr++ = w67;
-  *rr++ = w64;
-  /* #1945: @40 = @40' */
-  /* #1946: @50 = horzcat(@76, @70, @64, @85) */
-  rr=w50;
-  *rr++ = w76;
-  *rr++ = w70;
-  *rr++ = w64;
-  *rr++ = w85;
-  /* #1947: @50 = @50' */
-  /* #1948: @51 = horzcat(@85, @78, @70, @94) */
-  rr=w51;
-  *rr++ = w85;
-  *rr++ = w78;
-  *rr++ = w70;
-  *rr++ = w94;
-  /* #1949: @51 = @51' */
-  /* #1950: @52 = horzcat(@78, @67, @76, @70) */
-  rr=w52;
-  *rr++ = w78;
-  *rr++ = w67;
-  *rr++ = w76;
-  *rr++ = w70;
-  /* #1951: @52 = @52' */
-  /* #1952: @17 = horzcat(@40, @50, @51, @52) */
-  rr=w17;
-  for (i=0, cs=w40; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w50; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w51; i<4; ++i) *rr++ = *cs++;
-  for (i=0, cs=w52; i<4; ++i) *rr++ = *cs++;
-  /* #1953: @49 = @17' */
-  for (i=0, rr=w49, cs=w17; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1954: @40 = mac(@49,@10,@13) */
-  casadi_copy(w13, 4, w40);
-  for (i=0, rr=w40; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w49+j, ct=w10+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #1955: @14 = (@14+@40) */
-  for (i=0, rr=w14, cs=w40; i<4; ++i) (*rr++) += (*cs++);
-  /* #1956: @14 = (2.*@14) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1957: @78 = @14[1] */
-  for (rr=(&w78), cs=w14+1; cs!=w14+2; cs+=1) *rr++ = *cs;
-  /* #1958: @78 = (@2*@78) */
-  w78  = (w02*w78);
-  /* #1959: @67 = @14[2] */
-  for (rr=(&w67), cs=w14+2; cs!=w14+3; cs+=1) *rr++ = *cs;
-  /* #1960: @67 = (@2*@67) */
-  w67  = (w02*w67);
-  /* #1961: @76 = @14[3] */
-  for (rr=(&w76), cs=w14+3; cs!=w14+4; cs+=1) *rr++ = *cs;
-  /* #1962: @76 = (@2*@76) */
-  w76  = (w02*w76);
-  /* #1963: @41 = vertcat(@58, @93, @68, @78, @67, @76) */
-  rr=w41;
-  *rr++ = w58;
-  *rr++ = w93;
-  *rr++ = w68;
-  *rr++ = w78;
-  *rr++ = w67;
-  *rr++ = w76;
-  /* #1964: @41 = @41' */
-  /* #1965: @42 = mac(@41,@43,@1) */
-  casadi_copy(w01, 6, w42);
-  for (i=0, rr=w42; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w41+j, ct=wr43+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1966: @42 = @42' */
-  /* #1967: @1 = mac(@41,@47,@1) */
-  for (i=0, rr=w01; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w41+j, ct=w47+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
-  /* #1968: @1 = @1' */
-  /* #1969: @42 = (@42+@1) */
-  for (i=0, rr=w42, cs=w01; i<6; ++i) (*rr++) += (*cs++);
-  /* #1970: {@78, @67, @76, @70, @85, @94} = vertsplit(@42) */
-  w78 = w42[0];
-  w67 = w42[1];
-  w76 = w42[2];
-  w70 = w42[3];
-  w85 = w42[4];
-  w94 = w42[5];
-  /* #1971: @94 = (@2*@94) */
-  w94  = (w02*w94);
-  /* #1972: @14 = @13; (@14[3] += @94) */
-  casadi_copy(w13, 4, w14);
-  for (rr=w14+3, cs=(&w94); rr!=w14+4; rr+=1) *rr += *cs++;
-  /* #1973: @85 = (@2*@85) */
-  w85  = (w02*w85);
-  /* #1974: (@14[2] += @85) */
-  for (rr=w14+2, cs=(&w85); rr!=w14+3; rr+=1) *rr += *cs++;
-  /* #1975: @70 = (@2*@70) */
-  w70  = (w02*w70);
-  /* #1976: (@14[1] += @70) */
-  for (rr=w14+1, cs=(&w70); rr!=w14+2; rr+=1) *rr += *cs++;
-  /* #1977: @14 = (2.*@14) */
-  for (i=0, rr=w14, cs=w14; i<4; ++i) *rr++ = (2.* *cs++ );
-  /* #1978: @16 = mac(@14,@15,@16) */
-  for (i=0, rr=w16; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w14+j, ct=w15+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
-  /* #1979: @20 = (@20+@16) */
-  for (i=0, rr=w20, cs=w16; i<16; ++i) (*rr++) += (*cs++);
-  /* #1980: @16 = @20' */
-  for (i=0, rr=w16, cs=w20; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
-  /* #1981: {@15, @40, @10, @50} = horzsplit(@16) */
-  casadi_copy(w16, 4, w15);
-  casadi_copy(w16+4, 4, w40);
-  casadi_copy(w16+8, 4, w10);
-  casadi_copy(w16+12, 4, w50);
-  /* #1982: @50 = @50' */
-  /* #1983: {@70, @85, @94, @64} = horzsplit(@50) */
-  w70 = w50[0];
-  w85 = w50[1];
-  w94 = w50[2];
-  w64 = w50[3];
-  /* #1984: @34 = @4; (@34[4] += @64) */
-  casadi_copy(w04, 8, w34);
-  for (rr=w34+4, cs=(&w64); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1985: (@34[5] += @94) */
-  for (rr=w34+5, cs=(&w94); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1986: @85 = (-@85) */
-  w85 = (- w85 );
-  /* #1987: (@34[6] += @85) */
-  for (rr=w34+6, cs=(&w85); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1988: (@34[7] += @70) */
-  for (rr=w34+7, cs=(&w70); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1989: @10 = @10' */
-  /* #1990: {@70, @85, @94, @64} = horzsplit(@10) */
-  w70 = w10[0];
-  w85 = w10[1];
-  w94 = w10[2];
-  w64 = w10[3];
-  /* #1991: @64 = (-@64) */
-  w64 = (- w64 );
-  /* #1992: (@34[5] += @64) */
-  for (rr=w34+5, cs=(&w64); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #1993: (@34[4] += @94) */
-  for (rr=w34+4, cs=(&w94); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #1994: (@34[7] += @85) */
-  for (rr=w34+7, cs=(&w85); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #1995: (@34[6] += @70) */
-  for (rr=w34+6, cs=(&w70); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1996: @40 = @40' */
-  /* #1997: {@70, @85, @94, @64} = horzsplit(@40) */
-  w70 = w40[0];
-  w85 = w40[1];
-  w94 = w40[2];
-  w64 = w40[3];
-  /* #1998: (@34[6] += @64) */
-  for (rr=w34+6, cs=(&w64); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #1999: @94 = (-@94) */
-  w94 = (- w94 );
-  /* #2000: (@34[7] += @94) */
-  for (rr=w34+7, cs=(&w94); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #2001: (@34[4] += @85) */
-  for (rr=w34+4, cs=(&w85); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #2002: (@34[5] += @70) */
-  for (rr=w34+5, cs=(&w70); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #2003: @15 = @15' */
-  /* #2004: {@70, @85, @94, @64} = horzsplit(@15) */
-  w70 = w15[0];
-  w85 = w15[1];
-  w94 = w15[2];
-  w64 = w15[3];
-  /* #2005: @64 = (-@64) */
-  w64 = (- w64 );
-  /* #2006: (@34[7] += @64) */
-  for (rr=w34+7, cs=(&w64); rr!=w34+8; rr+=1) *rr += *cs++;
-  /* #2007: @94 = (-@94) */
-  w94 = (- w94 );
-  /* #2008: (@34[6] += @94) */
-  for (rr=w34+6, cs=(&w94); rr!=w34+7; rr+=1) *rr += *cs++;
-  /* #2009: @85 = (-@85) */
-  w85 = (- w85 );
-  /* #2010: (@34[5] += @85) */
-  for (rr=w34+5, cs=(&w85); rr!=w34+6; rr+=1) *rr += *cs++;
-  /* #2011: (@34[4] += @70) */
-  for (rr=w34+4, cs=(&w70); rr!=w34+5; rr+=1) *rr += *cs++;
-  /* #2012: @15 = mac(@21,@14,@13) */
-  casadi_copy(w13, 4, w15);
-  for (i=0, rr=w15; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w21+j, ct=w14+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #2013: @14 = mac(@17,@45,@13) */
-  casadi_copy(w13, 4, w14);
-  for (i=0, rr=w14; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w17+j, ct=w45+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
-  /* #2014: @15 = (@15+@14) */
-  for (i=0, rr=w15, cs=w14; i<4; ++i) (*rr++) += (*cs++);
-  /* #2015: {@70, @85, @94, @64} = vertsplit(@15) */
-  w70 = w15[0];
-  w85 = w15[1];
-  w94 = w15[2];
-  w64 = w15[3];
-  /* #2016: @64 = (-@64) */
-  w64 = (- w64 );
-  /* #2017: (@13[3] += @64) */
-  for (rr=w13+3, cs=(&w64); rr!=w13+4; rr+=1) *rr += *cs++;
-  /* #2018: @94 = (-@94) */
-  w94 = (- w94 );
-  /* #2019: (@13[2] += @94) */
-  for (rr=w13+2, cs=(&w94); rr!=w13+3; rr+=1) *rr += *cs++;
-  /* #2020: @85 = (-@85) */
-  w85 = (- w85 );
-  /* #2021: (@13[1] += @85) */
-  for (rr=w13+1, cs=(&w85); rr!=w13+2; rr+=1) *rr += *cs++;
-  /* #2022: (@13[0] += @70) */
-  for (rr=w13+0, cs=(&w70); rr!=w13+1; rr+=1) *rr += *cs++;
-  /* #2023: @70 = (@38*@86) */
-  w70  = (w38*w86);
-  /* #2024: @85 = (@76/@12) */
-  w85  = (w76/w12);
-  /* #2025: @74 = (@74*@66) */
-  w74 *= w66;
-  /* #2026: @85 = (@85-@74) */
-  w85 -= w74;
-  /* #2027: @74 = (@7*@85) */
-  w74  = (w07*w85);
-  /* #2028: @70 = (@70+@74) */
-  w70 += w74;
-  /* #2029: (@13[3] += @70) */
-  for (rr=w13+3, cs=(&w70); rr!=w13+4; rr+=1) *rr += *cs++;
-  /* #2030: @70 = (@30*@86) */
-  w70  = (w30*w86);
-  /* #2031: @74 = (@67/@12) */
-  w74  = (w67/w12);
-  /* #2032: @81 = (@81*@66) */
-  w81 *= w66;
-  /* #2033: @74 = (@74-@81) */
-  w74 -= w81;
-  /* #2034: @81 = (@7*@74) */
-  w81  = (w07*w74);
-  /* #2035: @70 = (@70+@81) */
-  w70 += w81;
-  /* #2036: (@13[2] += @70) */
-  for (rr=w13+2, cs=(&w70); rr!=w13+3; rr+=1) *rr += *cs++;
-  /* #2037: @86 = (@36*@86) */
-  w86  = (w36*w86);
-  /* #2038: @70 = (@78/@12) */
-  w70  = (w78/w12);
-  /* #2039: @82 = (@82*@66) */
-  w82 *= w66;
-  /* #2040: @70 = (@70-@82) */
-  w70 -= w82;
-  /* #2041: @7 = (@7*@70) */
-  w07 *= w70;
-  /* #2042: @86 = (@86+@7) */
-  w86 += w07;
-  /* #2043: (@13[1] += @86) */
-  for (rr=w13+1, cs=(&w86); rr!=w13+2; rr+=1) *rr += *cs++;
-  /* #2044: @86 = (@66/@32) */
-  w86  = (w66/w32);
-  /* #2045: @84 = (@84*@66) */
-  w84 *= w66;
-  /* #2046: @9 = (@9*@63) */
-  w09 *= w63;
-  /* #2047: @84 = (@84+@9) */
-  w84 += w09;
-  /* #2048: @83 = (@83*@84) */
-  w83 *= w84;
-  /* #2049: @86 = (@86-@83) */
-  w86 -= w83;
-  /* #2050: @86 = (@53*@86) */
-  w86  = (w53*w86);
-  /* #2051: @38 = (@38*@56) */
-  w38 *= w56;
-  /* #2052: @28 = (@28*@85) */
-  w28 *= w85;
-  /* #2053: @38 = (@38+@28) */
-  w38 += w28;
-  /* #2054: @38 = (@2*@38) */
-  w38  = (w02*w38);
-  /* #2055: @30 = (@30*@88) */
-  w30 *= w88;
-  /* #2056: @26 = (@26*@74) */
-  w26 *= w74;
-  /* #2057: @30 = (@30+@26) */
-  w30 += w26;
-  /* #2058: @30 = (@2*@30) */
-  w30  = (w02*w30);
-  /* #2059: @38 = (@38+@30) */
-  w38 += w30;
-  /* #2060: @36 = (@36*@89) */
-  w36 *= w89;
-  /* #2061: @8 = (@8*@70) */
-  w08 *= w70;
-  /* #2062: @36 = (@36+@8) */
-  w36 += w08;
-  /* #2063: @2 = (@2*@36) */
-  w02 *= w36;
-  /* #2064: @38 = (@38+@2) */
-  w38 += w02;
-  /* #2065: @38 = (2.*@38) */
-  w38 = (2.* w38 );
-  /* #2066: @39 = (@39*@38) */
-  w39 *= w38;
-  /* #2067: @86 = (@86+@39) */
-  w86 += w39;
-  /* #2068: @86 = (-@86) */
-  w86 = (- w86 );
-  /* #2069: (@13[0] += @86) */
-  for (rr=w13+0, cs=(&w86); rr!=w13+1; rr+=1) *rr += *cs++;
-  /* #2070: @68 = (@68/@12) */
-  w68 /= w12;
-  /* #2071: @62 = (@62*@66) */
-  w62 *= w66;
-  /* #2072: @68 = (@68-@62) */
-  w68 -= w62;
-  /* #2073: @0 = (@0*@68) */
-  w00 *= w68;
-  /* #2074: @29 = (@29*@76) */
-  w29 *= w76;
-  /* #2075: @0 = (@0+@29) */
-  w00 += w29;
-  /* #2076: @0 = (-@0) */
-  w00 = (- w00 );
-  /* #2077: @93 = (@93/@12) */
-  w93 /= w12;
-  /* #2078: @73 = (@73*@66) */
-  w73 *= w66;
-  /* #2079: @93 = (@93-@73) */
-  w93 -= w73;
-  /* #2080: @37 = (@37*@93) */
-  w37 *= w93;
-  /* #2081: @27 = (@27*@67) */
-  w27 *= w67;
-  /* #2082: @37 = (@37+@27) */
-  w37 += w27;
-  /* #2083: @0 = (@0-@37) */
-  w00 -= w37;
-  /* #2084: @58 = (@58/@12) */
-  w58 /= w12;
-  /* #2085: @59 = (@59*@66) */
-  w59 *= w66;
-  /* #2086: @58 = (@58-@59) */
-  w58 -= w59;
-  /* #2087: @31 = (@31*@58) */
-  w31 *= w58;
-  /* #2088: @25 = (@25*@78) */
-  w25 *= w78;
-  /* #2089: @31 = (@31+@25) */
-  w31 += w25;
-  /* #2090: @0 = (@0-@31) */
-  w00 -= w31;
-  /* #2091: @63 = (@63/@32) */
-  w63 /= w32;
-  /* #2092: @60 = (@60*@84) */
-  w60 *= w84;
-  /* #2093: @63 = (@63-@60) */
-  w63 -= w60;
-  /* #2094: @53 = (@53*@63) */
-  w53 *= w63;
-  /* #2095: @55 = (@55*@38) */
-  w55 *= w38;
-  /* #2096: @53 = (@53+@55) */
-  w53 += w55;
-  /* #2097: @0 = (@0+@53) */
-  w00 += w53;
-  /* #2098: @0 = (@0/@12) */
-  w00 /= w12;
-  /* #2099: @69 = (@69*@66) */
-  w69 *= w66;
-  /* #2100: @0 = (@0-@69) */
-  w00 -= w69;
-  /* #2101: @3 = (@3*@0) */
-  for (i=0, rr=w03; i<3; ++i) (*rr++) *= w00;
-  /* #2102: @87 = (@54*@87) */
-  for (i=0, rr=w87, cs=w87; i<3; ++i) (*rr++)  = (w54*(*cs++));
-  /* #2103: @3 = (@3+@87) */
-  for (i=0, rr=w03, cs=w87; i<3; ++i) (*rr++) += (*cs++);
-  /* #2104: (@13[1:4] += @3) */
-  for (rr=w13+1, cs=w03; rr!=w13+4; rr+=1) *rr += *cs++;
-  /* #2105: @15 = (@11?@13:0) */
-  for (i=0, rr=w15, cs=w13; i<4; ++i) (*rr++)  = (w11?cs[i]:0);
-  /* #2106: @13 = (-@13) */
-  for (i=0, rr=w13, cs=w13; i<4; ++i) *rr++ = (- *cs++ );
-  /* #2107: @13 = (@6?@13:0) */
-  for (i=0, rr=w13, cs=w13; i<4; ++i) (*rr++)  = (w06?cs[i]:0);
-  /* #2108: @15 = (@15+@13) */
-  for (i=0, rr=w15, cs=w13; i<4; ++i) (*rr++) += (*cs++);
-  /* #2109: (@34[:4] += @15) */
-  for (rr=w34+0, cs=w15; rr!=w34+4; rr+=1) *rr += *cs++;
-  /* #2110: @4 = mac(@23,@34,@4) */
-  for (i=0, rr=w04; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w23+j, ct=w34+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
-  /* #2111: (@33[:8] += @4) */
-  for (rr=w33+0, cs=w04; rr!=w33+8; rr+=1) *rr += *cs++;
-  /* #2112: {@6, @11, @54, @0, @69, @66, @12, @53, @55, @38, @63, @60, @84, @32} = vertsplit(@33) */
-  w06 = w33[0];
-  w11 = w33[1];
-  w54 = w33[2];
-  w00 = w33[3];
-  w69 = w33[4];
-  w66 = w33[5];
-  w12 = w33[6];
-  w53 = w33[7];
-  w55 = w33[8];
-  w38 = w33[9];
-  w63 = w33[10];
-  w60 = w33[11];
-  w84 = w33[12];
-  w32 = w33[13];
-  /* #2113: @33 = vertcat(@72, @72, @72, @72, @6, @11, @54, @0, @69, @66, @12, @53, @55, @38, @63, @60, @84, @32) */
-  rr=w33;
-  *rr++ = w06;
-  *rr++ = w11;
-  *rr++ = w54;
-  *rr++ = w00;
-  *rr++ = w69;
-  *rr++ = w66;
-  *rr++ = w12;
-  *rr++ = w53;
-  *rr++ = w55;
-  *rr++ = w38;
-  *rr++ = w63;
-  *rr++ = w60;
-  *rr++ = w84;
-  *rr++ = w32;
-  /* #2114: @4 = @33[:8] */
-  for (rr=w04, cs=w33+0; cs!=w33+8; cs+=1) *rr++ = *cs;
-  /* #2115: (@71[72:80] = @4) */
-  for (rr=w71+72, cs=w04; rr!=w71+80; rr+=1) *rr = *cs++;
-  /* #2116: (@71[23:87:8] = @4) */
-  for (rr=w71+23, cs=w04; rr!=w71+87; rr+=8) *rr = *cs++;
-  /* #2117: @96 = @71' */
-  casadi_trans(w71,casadi_s24, w96, casadi_s24, iw);
-  /* #2118: output[2][0] = @96 */
-  casadi_copy(w96, 80, res[2]);
+  wr020 = casadi_c2;
+  /* #174: @66 = mac(@60,@20,@14) */
+  casadi_copy(w014, 4, w066);
+  for (i=0, rr=w066; i<4; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w060+j, ct=wr020+i*4; k<4; ++k) *rr += cs[k*1]**ct++;
+  /* #175: @0 = mac(@66,@15,@0) */
+  for (i=0, rr=(&w000); i<1; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w066+j, ct=w015+i*4; k<4; ++k) *rr += cs[k*1]**ct++;
+  /* #176: @58 = (@58+@0) */
+  w058 += w000;
+  /* #177: output[0][0] = @58 */
+  if (res[0]) res[0][0] = w058;
+  /* #178: @66 = @66' */
+  /* #179: @67 = @20' */
+  for (i=0, rr=w067, cs=wr020; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #180: @15 = mac(@60,@67,@14) */
+  casadi_copy(w014, 4, w015);
+  for (i=0, rr=w015; i<4; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w060+j, ct=w067+i*4; k<4; ++k) *rr += cs[k*1]**ct++;
+  /* #181: @15 = @15' */
+  /* #182: @66 = (@66+@15) */
+  for (i=0, rr=w066, cs=w015; i<4; ++i) (*rr++) += (*cs++);
+  /* #183: {@58, @0, @57, @54} = vertsplit(@66) */
+  w058 = w066[0];
+  w000 = w066[1];
+  w057 = w066[2];
+  w054 = w066[3];
+  /* #184: output[1][0] = @58 */
+  if (res[1]) res[1][0] = w058;
+  /* #185: output[1][1] = @0 */
+  if (res[1]) res[1][1] = w000;
+  /* #186: output[1][2] = @57 */
+  if (res[1]) res[1][2] = w057;
+  /* #187: output[1][3] = @54 */
+  if (res[1]) res[1][3] = w054;
+  /* #188: @33 = zeros(14x1) */
+  casadi_clear(w033, 14);
+  /* #189: @41 = @37' */
+  for (i=0, rr=w041, cs=w037; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #190: @65 = @65' */
+  /* #191: @68 = @64' */
+  for (i=0, rr=w068, cs=wr064; i<6; ++i) for (j=0; j<6; ++j) rr[i+j*6] = *cs++;
+  /* #192: @62 = mac(@63,@68,@1) */
+  casadi_copy(w001, 6, w062);
+  for (i=0, rr=w062; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=w068+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #193: @62 = @62' */
+  /* #194: @65 = (@65+@62) */
+  for (i=0, rr=w065, cs=w062; i<6; ++i) (*rr++) += (*cs++);
+  /* #195: {@54, @57, @0, @61} = vertsplit(@65) */
+  w054 = w065[0];
+  w057 = w065[1];
+  w000 = w065[2];
+  casadi_copy(w065+3, 3, w061);
+  /* #196: @69 = mac(@41,@61,@35) */
+  casadi_copy(w035, 3, w069);
+  for (i=0, rr=w069; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w061+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #197: {@58, @53, @56} = vertsplit(@69) */
+  w058 = w069[0];
+  w053 = w069[1];
+  w056 = w069[2];
+  /* #198: @66 = @13; (@66[3] += @56) */
+  casadi_copy(w013, 4, w066);
+  for (rr=w066+3, cs=(&w056); rr!=w066+4; rr+=1) *rr += *cs++;
+  /* #199: (@66[2] += @53) */
+  for (rr=w066+2, cs=(&w053); rr!=w066+3; rr+=1) *rr += *cs++;
+  /* #200: (@66[1] += @58) */
+  for (rr=w066+1, cs=(&w058); rr!=w066+2; rr+=1) *rr += *cs++;
+  /* #201: @66 = (2.*@66) */
+  for (i=0, rr=w066, cs=w066; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #202: @15 = @10' */
+  casadi_copy(w010, 4, w015);
+  /* #203: @70 = mac(@66,@15,@16) */
+  casadi_copy(w016, 16, w070);
+  for (i=0, rr=w070; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w066+j, ct=w015+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #204: @71 = @70' */
+  for (i=0, rr=w071, cs=w070; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #205: {@60, @72, @73, @74} = horzsplit(@71) */
+  casadi_copy(w071, 4, w060);
+  casadi_copy(w071+4, 4, w072);
+  casadi_copy(w071+8, 4, w073);
+  casadi_copy(w071+12, 4, w074);
+  /* #206: @74 = @74' */
+  /* #207: {@58, @53, @56, @55} = horzsplit(@74) */
+  w058 = w074[0];
+  w053 = w074[1];
+  w056 = w074[2];
+  w055 = w074[3];
+  /* #208: @34 = @4; (@34[4] += @55) */
+  casadi_copy(w004, 8, w034);
+  for (rr=w034+4, cs=(&w055); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #209: (@34[5] += @56) */
+  for (rr=w034+5, cs=(&w056); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #210: @53 = (-@53) */
+  w053 = (- w053 );
+  /* #211: (@34[6] += @53) */
+  for (rr=w034+6, cs=(&w053); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #212: (@34[7] += @58) */
+  for (rr=w034+7, cs=(&w058); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #213: @73 = @73' */
+  /* #214: {@58, @53, @56, @55} = horzsplit(@73) */
+  w058 = w073[0];
+  w053 = w073[1];
+  w056 = w073[2];
+  w055 = w073[3];
+  /* #215: @55 = (-@55) */
+  w055 = (- w055 );
+  /* #216: (@34[5] += @55) */
+  for (rr=w034+5, cs=(&w055); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #217: (@34[4] += @56) */
+  for (rr=w034+4, cs=(&w056); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #218: (@34[7] += @53) */
+  for (rr=w034+7, cs=(&w053); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #219: (@34[6] += @58) */
+  for (rr=w034+6, cs=(&w058); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #220: @72 = @72' */
+  /* #221: {@58, @53, @56, @55} = horzsplit(@72) */
+  w058 = w072[0];
+  w053 = w072[1];
+  w056 = w072[2];
+  w055 = w072[3];
+  /* #222: (@34[6] += @55) */
+  for (rr=w034+6, cs=(&w055); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #223: @56 = (-@56) */
+  w056 = (- w056 );
+  /* #224: (@34[7] += @56) */
+  for (rr=w034+7, cs=(&w056); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #225: (@34[4] += @53) */
+  for (rr=w034+4, cs=(&w053); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #226: (@34[5] += @58) */
+  for (rr=w034+5, cs=(&w058); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #227: @60 = @60' */
+  /* #228: {@58, @53, @56, @55} = horzsplit(@60) */
+  w058 = w060[0];
+  w053 = w060[1];
+  w056 = w060[2];
+  w055 = w060[3];
+  /* #229: @55 = (-@55) */
+  w055 = (- w055 );
+  /* #230: (@34[7] += @55) */
+  for (rr=w034+7, cs=(&w055); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #231: @56 = (-@56) */
+  w056 = (- w056 );
+  /* #232: (@34[6] += @56) */
+  for (rr=w034+6, cs=(&w056); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #233: @53 = (-@53) */
+  w053 = (- w053 );
+  /* #234: (@34[5] += @53) */
+  for (rr=w034+5, cs=(&w053); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #235: (@34[4] += @58) */
+  for (rr=w034+4, cs=(&w058); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #236: @60 = mac(@21,@66,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w021+j, ct=w066+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #237: {@58, @53, @56, @55} = vertsplit(@60) */
+  w058 = w060[0];
+  w053 = w060[1];
+  w056 = w060[2];
+  w055 = w060[3];
+  /* #238: @55 = (-@55) */
+  w055 = (- w055 );
+  /* #239: @60 = @13; (@60[3] += @55) */
+  casadi_copy(w013, 4, w060);
+  for (rr=w060+3, cs=(&w055); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #240: @56 = (-@56) */
+  w056 = (- w056 );
+  /* #241: (@60[2] += @56) */
+  for (rr=w060+2, cs=(&w056); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #242: @53 = (-@53) */
+  w053 = (- w053 );
+  /* #243: (@60[1] += @53) */
+  for (rr=w060+1, cs=(&w053); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #244: (@60[0] += @58) */
+  for (rr=w060+0, cs=(&w058); rr!=w060+1; rr+=1) *rr += *cs++;
+  /* #245: @69 = @40' */
+  casadi_copy(w040, 3, w069);
+  /* #246: @52 = mac(@61,@69,@49) */
+  casadi_copy(w049, 9, w052);
+  for (i=0, rr=w052; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w061+j, ct=w069+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #247: @75 = (@43*@52) */
+  for (i=0, rr=w075, cs=w052; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #248: @76 = (@75/@46) */
+  for (i=0, rr=w076, cr=w075; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #249: @77 = (-@76) */
+  for (i=0, rr=w077, cs=w076; i<9; ++i) *rr++ = (- *cs++ );
+  /* #250: @77 = (@32?@77:0) */
+  for (i=0, rr=w077, cs=w077; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #251: @78 = (@2*@52) */
+  for (i=0, rr=w078, cs=w052; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #252: @78 = (-@78) */
+  for (i=0, rr=w078, cs=w078; i<9; ++i) *rr++ = (- *cs++ );
+  /* #253: @78 = (@31?@78:0) */
+  for (i=0, rr=w078, cs=w078; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #254: @77 = (@77+@78) */
+  for (i=0, rr=w077, cs=w078; i<9; ++i) (*rr++) += (*cs++);
+  /* #255: @78 = @77' */
+  for (i=0, rr=w078, cs=w077; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #256: {@79, @80, @81} = horzsplit(@78) */
+  casadi_copy(w078, 3, w079);
+  casadi_copy(w078+3, 3, w080);
+  casadi_copy(w078+6, 3, w081);
+  /* #257: @80 = @80' */
+  /* #258: {@58, NULL, @53} = horzsplit(@80) */
+  w058 = w080[0];
+  w053 = w080[2];
+  /* #259: @0 = (@0+@58) */
+  w000 += w058;
+  /* #260: @79 = @79' */
+  /* #261: {NULL, @58, @56} = horzsplit(@79) */
+  w058 = w079[1];
+  w056 = w079[2];
+  /* #262: @0 = (@0-@58) */
+  w000 -= w058;
+  /* #263: @78 = (@50*@52) */
+  for (i=0, rr=w078, cs=w052; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #264: @78 = (@32?@78:0) */
+  for (i=0, rr=w078, cs=w078; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #265: @79 = mac(@78,@38,@35) */
+  casadi_copy(w035, 3, w079);
+  for (i=0, rr=w079; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w078+j, ct=w038+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #266: @80 = zeros(1x3) */
+  casadi_clear(w080, 3);
+  /* #267: @82 = mac(@39,@78,@80) */
+  casadi_copy(w080, 3, w082);
+  for (i=0, rr=w082; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w039+j, ct=w078+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #268: @82 = @82' */
+  /* #269: @79 = (@79+@82) */
+  for (i=0, rr=w079, cs=w082; i<3; ++i) (*rr++) += (*cs++);
+  /* #270: @82 = (@79/@46) */
+  for (i=0, rr=w082, cr=w079; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #271: @83 = (@38/@46) */
+  for (i=0, rr=w083, cr=w038; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #272: @84 = (-@83) */
+  for (i=0, rr=w084, cs=w083; i<3; ++i) *rr++ = (- *cs++ );
+  /* #273: @58 = dot(@84, @79) */
+  w058 = casadi_dot(3, w084, w079);
+  /* #274: @77 = (@42/@46) */
+  for (i=0, rr=w077, cr=w042; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #275: @85 = (-@77) */
+  for (i=0, rr=w085, cs=w077; i<9; ++i) *rr++ = (- *cs++ );
+  /* #276: @75 = (-@75) */
+  for (i=0, rr=w075, cs=w075; i<9; ++i) *rr++ = (- *cs++ );
+  /* #277: @75 = (@32?@75:0) */
+  for (i=0, rr=w075, cs=w075; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #278: @55 = dot(@85, @75) */
+  w055 = casadi_dot(9, w085, w075);
+  /* #279: @58 = (@58+@55) */
+  w058 += w055;
+  /* #280: @86 = (-@52) */
+  for (i=0, rr=w086, cs=w052; i<9; ++i) *rr++ = (- *cs++ );
+  /* #281: @86 = (@32?@86:0) */
+  for (i=0, rr=w086, cs=w086; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #282: @55 = dot(@42, @86) */
+  w055 = casadi_dot(9, w042, w086);
+  /* #283: @45 = (@45/@48) */
+  w045 /= w048;
+  /* #284: @87 = (@32?@52:0) */
+  for (i=0, rr=w087, cs=w052; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #285: @59 = dot(@51, @87) */
+  w059 = casadi_dot(9, w051, w087);
+  /* #286: @59 = (-@59) */
+  w059 = (- w059 );
+  /* #287: @88 = project(@87) */
+  casadi_sparsify(w087, w088, casadi_s1, 0);
+  /* #288: (@59[0, 0, 0] += @88) */
+  for (cii=casadi_s0, rr=(&w059), cs=w088; cii!=casadi_s0+3; ++cii, ++cs) rr[*cii] += *cs;
+  /* #289: @89 = (@45*@59) */
+  w089  = (w045*w059);
+  /* #290: @90 = (@44*@89) */
+  w090  = (w044*w089);
+  /* #291: @55 = (@55-@90) */
+  w055 -= w090;
+  /* #292: @90 = (@59/@48) */
+  w090  = (w059/w048);
+  /* #293: @91 = (@44*@90) */
+  w091  = (w044*w090);
+  /* #294: @55 = (@55+@91) */
+  w055 += w091;
+  /* #295: @91 = (@43*@90) */
+  w091  = (w043*w090);
+  /* #296: @92 = (@47*@91) */
+  w092  = (w047*w091);
+  /* #297: @55 = (@55-@92) */
+  w055 -= w092;
+  /* #298: @55 = (@2*@55) */
+  w055  = (w002*w055);
+  /* #299: @58 = (@58+@55) */
+  w058 += w055;
+  /* #300: @58 = (@58/@30) */
+  w058 /= w030;
+  /* #301: @88 = (@58*@36) */
+  for (i=0, rr=w088, cs=w036; i<3; ++i) (*rr++)  = (w058*(*cs++));
+  /* #302: @88 = (@82+@88) */
+  for (i=0, rr=w088, cr=w082, cs=w088; i<3; ++i) (*rr++)  = ((*cr++)+(*cs++));
+  /* #303: {@55, @92, @93} = vertsplit(@88) */
+  w055 = w088[0];
+  w092 = w088[1];
+  w093 = w088[2];
+  /* #304: @0 = (@0+@93) */
+  w000 += w093;
+  /* #305: @93 = (@0/@12) */
+  w093  = (w000/w012);
+  /* #306: @94 = (@7*@93) */
+  w094  = (w007*w093);
+  /* #307: (@60[3] += @94) */
+  for (rr=w060+3, cs=(&w094); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #308: @81 = @81' */
+  /* #309: {@94, @95, NULL} = horzsplit(@81) */
+  w094 = w081[0];
+  w095 = w081[1];
+  /* #310: @57 = (@57-@94) */
+  w057 -= w094;
+  /* #311: @57 = (@57+@56) */
+  w057 += w056;
+  /* #312: @57 = (@57+@92) */
+  w057 += w092;
+  /* #313: @92 = (@57/@12) */
+  w092  = (w057/w012);
+  /* #314: @56 = (@7*@92) */
+  w056  = (w007*w092);
+  /* #315: (@60[2] += @56) */
+  for (rr=w060+2, cs=(&w056); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #316: @54 = (@54+@95) */
+  w054 += w095;
+  /* #317: @54 = (@54-@53) */
+  w054 -= w053;
+  /* #318: @54 = (@54+@55) */
+  w054 += w055;
+  /* #319: @55 = (@54/@12) */
+  w055  = (w054/w012);
+  /* #320: @53 = (@7*@55) */
+  w053  = (w007*w055);
+  /* #321: (@60[1] += @53) */
+  for (rr=w060+1, cs=(&w053); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #322: @53 = sq(@12) */
+  w053 = casadi_sq( w012 );
+  /* #323: @95 = sq(@9) */
+  w095 = casadi_sq( w009 );
+  /* #324: @53 = (@53+@95) */
+  w053 += w095;
+  /* #325: @95 = (@12/@53) */
+  w095  = (w012/w053);
+  /* #326: @56 = (@28*@93) */
+  w056  = (w028*w093);
+  /* #327: @56 = (@2*@56) */
+  w056  = (w002*w056);
+  /* #328: @94 = (@26*@92) */
+  w094  = (w026*w092);
+  /* #329: @94 = (@2*@94) */
+  w094  = (w002*w094);
+  /* #330: @56 = (@56+@94) */
+  w056 += w094;
+  /* #331: @94 = (@8*@55) */
+  w094  = (w008*w055);
+  /* #332: @94 = (@2*@94) */
+  w094  = (w002*w094);
+  /* #333: @56 = (@56+@94) */
+  w056 += w094;
+  /* #334: @56 = (2.*@56) */
+  w056 = (2.* w056 );
+  /* #335: @94 = (@95*@56) */
+  w094  = (w095*w056);
+  /* #336: @94 = (-@94) */
+  w094 = (- w094 );
+  /* #337: (@60[0] += @94) */
+  for (rr=w060+0, cs=(&w094); rr!=w060+1; rr+=1) *rr += *cs++;
+  /* #338: @27 = (@27/@12) */
+  w027 /= w012;
+  /* #339: @94 = (@27*@57) */
+  w094  = (w027*w057);
+  /* #340: @94 = (-@94) */
+  w094 = (- w094 );
+  /* #341: @29 = (@29/@12) */
+  w029 /= w012;
+  /* #342: @96 = (@29*@0) */
+  w096  = (w029*w000);
+  /* #343: @94 = (@94-@96) */
+  w094 -= w096;
+  /* #344: @25 = (@25/@12) */
+  w025 /= w012;
+  /* #345: @96 = (@25*@54) */
+  w096  = (w025*w054);
+  /* #346: @94 = (@94-@96) */
+  w094 -= w096;
+  /* #347: @96 = (@9/@53) */
+  w096  = (w009/w053);
+  /* #348: @97 = (@96*@56) */
+  w097  = (w096*w056);
+  /* #349: @94 = (@94+@97) */
+  w094 += w097;
+  /* #350: @94 = (@94/@12) */
+  w094 /= w012;
+  /* #351: @81 = (@94*@3) */
+  for (i=0, rr=w081, cs=w003; i<3; ++i) (*rr++)  = (w094*(*cs++));
+  /* #352: (@60[1:4] += @81) */
+  for (rr=w060+1, cs=w081; rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #353: @72 = (@11?@60:0) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #354: @60 = (-@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (- *cs++ );
+  /* #355: @60 = (@6?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #356: @72 = (@72+@60) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #357: (@34[:4] += @72) */
+  for (rr=w034+0, cs=w072; rr!=w034+4; rr+=1) *rr += *cs++;
+  /* #358: @5 = mac(@23,@34,@4) */
+  casadi_copy(w004, 8, w005);
+  for (i=0, rr=w005; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w023+j, ct=w034+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  /* #359: @98 = @33; (@98[:8] += @5) */
+  casadi_copy(w033, 14, w098);
+  for (rr=w098+0, cs=w005; rr!=w098+8; rr+=1) *rr += *cs++;
+  /* #360: {@97, @99, @100, @101, @102, @103, @104, @105, @106, @107, @108, @109, @110, @111} = vertsplit(@98) */
+  w097 = w098[0];
+  w099 = w098[1];
+  w100 = w098[2];
+  w101 = w098[3];
+  w102 = w098[4];
+  w103 = w098[5];
+  w104 = w098[6];
+  w105 = w098[7];
+  w106 = w098[8];
+  w107 = w098[9];
+  w108 = w098[10];
+  w109 = w098[11];
+  w110 = w098[12];
+  w111 = w098[13];
+  /* #361: output[1][4] = @97 */
+  if (res[1]) res[1][4] = w097;
+  /* #362: output[1][5] = @99 */
+  if (res[1]) res[1][5] = w099;
+  /* #363: output[1][6] = @100 */
+  if (res[1]) res[1][6] = w100;
+  /* #364: output[1][7] = @101 */
+  if (res[1]) res[1][7] = w101;
+  /* #365: output[1][8] = @102 */
+  if (res[1]) res[1][8] = w102;
+  /* #366: output[1][9] = @103 */
+  if (res[1]) res[1][9] = w103;
+  /* #367: output[1][10] = @104 */
+  if (res[1]) res[1][10] = w104;
+  /* #368: output[1][11] = @105 */
+  if (res[1]) res[1][11] = w105;
+  /* #369: output[1][12] = @106 */
+  if (res[1]) res[1][12] = w106;
+  /* #370: output[1][13] = @107 */
+  if (res[1]) res[1][13] = w107;
+  /* #371: output[1][14] = @108 */
+  if (res[1]) res[1][14] = w108;
+  /* #372: output[1][15] = @109 */
+  if (res[1]) res[1][15] = w109;
+  /* #373: output[1][16] = @110 */
+  if (res[1]) res[1][16] = w110;
+  /* #374: output[1][17] = @111 */
+  if (res[1]) res[1][17] = w111;
+  /* #375: @112 = zeros(18x18,80nz) */
+  casadi_clear(w112, 80);
+  /* #376: @5 = ones(18x1,8nz) */
+  casadi_fill(w005, 8, 1.);
+  /* #377: {@111, NULL, NULL, NULL, @110, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@5) */
+  w111 = w005[0];
+  w110 = w005[1];
+  /* #378: @113 = 00 */
+  /* #379: @109 = vertcat(@111, @113, @113, @113) */
+  rr=(&w109);
+  *rr++ = w111;
+  /* #380: @109 = @109' */
+  /* #381: @72 = mac(@109,@20,@14) */
+  casadi_copy(w014, 4, w072);
+  casadi_mtimes((&w109), casadi_s4, wr020, casadi_s3, w072, casadi_s2, w, 0);
+  /* #382: @72 = @72' */
+  /* #383: @60 = mac(@109,@67,@14) */
+  casadi_copy(w014, 4, w060);
+  casadi_mtimes((&w109), casadi_s4, w067, casadi_s3, w060, casadi_s2, w, 0);
+  /* #384: @60 = @60' */
+  /* #385: @72 = (@72+@60) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #386: {@109, @111, @108, @107} = vertsplit(@72) */
+  w109 = w072[0];
+  w111 = w072[1];
+  w108 = w072[2];
+  w107 = w072[3];
+  /* #387: @110 = sparsity_cast(@110) */
+  /* #388: @5 = mac(@24,@110,@4) */
+  casadi_copy(w004, 8, w005);
+  casadi_mtimes(w024, casadi_s7, (&w110), casadi_s6, w005, casadi_s5, w, 0);
+  /* #389: @72 = @5[:4] */
+  for (rr=w072, cs=w005+0; cs!=w005+4; cs+=1) *rr++ = *cs;
+  /* #390: @60 = (-@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) *rr++ = (- *cs++ );
+  /* #391: @60 = (@6?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #392: @72 = (@11?@72:0) */
+  for (i=0, rr=w072, cs=w072; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #393: @60 = (@60+@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++) += (*cs++);
+  /* #394: @110 = @60[0] */
+  for (rr=(&w110), cs=w060+0; cs!=w060+1; cs+=1) *rr++ = *cs;
+  /* #395: @106 = @60[1] */
+  for (rr=(&w106), cs=w060+1; cs!=w060+2; cs+=1) *rr++ = *cs;
+  /* #396: @105 = (-@106) */
+  w105 = (- w106 );
+  /* #397: @104 = @60[2] */
+  for (rr=(&w104), cs=w060+2; cs!=w060+3; cs+=1) *rr++ = *cs;
+  /* #398: @103 = (-@104) */
+  w103 = (- w104 );
+  /* #399: @102 = @60[3] */
+  for (rr=(&w102), cs=w060+3; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #400: @101 = (-@102) */
+  w101 = (- w102 );
+  /* #401: @72 = vertcat(@110, @105, @103, @101) */
+  rr=w072;
+  *rr++ = w110;
+  *rr++ = w105;
+  *rr++ = w103;
+  *rr++ = w101;
+  /* #402: @73 = @72' */
+  casadi_copy(w072, 4, w073);
+  /* #403: @71 = mac(@66,@73,@16) */
+  casadi_copy(w016, 16, w071);
+  for (i=0, rr=w071; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w066+j, ct=w073+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #404: @81 = @60[1:4] */
+  for (rr=w081, cs=w060+1; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #405: @105 = dot(@3, @81) */
+  w105 = casadi_dot(3, w003, w081);
+  /* #406: @105 = (@105/@12) */
+  w105 /= w012;
+  /* #407: @103 = (@96*@105) */
+  w103  = (w096*w105);
+  /* #408: @101 = (@95*@110) */
+  w101  = (w095*w110);
+  /* #409: @103 = (@103-@101) */
+  w103 -= w101;
+  /* #410: @103 = (2.*@103) */
+  w103 = (2.* w103 );
+  /* #411: @103 = (@2*@103) */
+  w103  = (w002*w103);
+  /* #412: @101 = (@8*@103) */
+  w101  = (w008*w103);
+  /* #413: @100 = (@7*@106) */
+  w100  = (w007*w106);
+  /* #414: @101 = (@101+@100) */
+  w101 += w100;
+  /* #415: @101 = (@101/@12) */
+  w101 /= w012;
+  /* #416: @100 = (@25*@105) */
+  w100  = (w025*w105);
+  /* #417: @101 = (@101-@100) */
+  w101 -= w100;
+  /* #418: @100 = (@26*@103) */
+  w100  = (w026*w103);
+  /* #419: @99 = (@7*@104) */
+  w099  = (w007*w104);
+  /* #420: @100 = (@100+@99) */
+  w100 += w099;
+  /* #421: @100 = (@100/@12) */
+  w100 /= w012;
+  /* #422: @99 = (@27*@105) */
+  w099  = (w027*w105);
+  /* #423: @100 = (@100-@99) */
+  w100 -= w099;
+  /* #424: @99 = (@28*@103) */
+  w099  = (w028*w103);
+  /* #425: @97 = (@7*@102) */
+  w097  = (w007*w102);
+  /* #426: @99 = (@99+@97) */
+  w099 += w097;
+  /* #427: @99 = (@99/@12) */
+  w099 /= w012;
+  /* #428: @97 = (@29*@105) */
+  w097  = (w029*w105);
+  /* #429: @99 = (@99-@97) */
+  w099 -= w097;
+  /* #430: @60 = mac(@17,@72,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w072+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #431: @97 = @5[4] */
+  for (rr=(&w097), cs=w005+4; cs!=w005+5; cs+=1) *rr++ = *cs;
+  /* #432: @114 = @5[5] */
+  for (rr=(&w114), cs=w005+5; cs!=w005+6; cs+=1) *rr++ = *cs;
+  /* #433: @115 = (-@114) */
+  w115 = (- w114 );
+  /* #434: @116 = @5[6] */
+  for (rr=(&w116), cs=w005+6; cs!=w005+7; cs+=1) *rr++ = *cs;
+  /* #435: @117 = (-@116) */
+  w117 = (- w116 );
+  /* #436: @118 = @5[7] */
+  for (rr=(&w118), cs=w005+7; cs!=w005+8; cs+=1) *rr++ = *cs;
+  /* #437: @119 = (-@118) */
+  w119 = (- w118 );
+  /* #438: @72 = horzcat(@97, @115, @117, @119) */
+  rr=w072;
+  *rr++ = w097;
+  *rr++ = w115;
+  *rr++ = w117;
+  *rr++ = w119;
+  /* #439: @72 = @72' */
+  /* #440: @73 = horzcat(@114, @97, @119, @116) */
+  rr=w073;
+  *rr++ = w114;
+  *rr++ = w097;
+  *rr++ = w119;
+  *rr++ = w116;
+  /* #441: @73 = @73' */
+  /* #442: @74 = horzcat(@116, @118, @97, @115) */
+  rr=w074;
+  *rr++ = w116;
+  *rr++ = w118;
+  *rr++ = w097;
+  *rr++ = w115;
+  /* #443: @74 = @74' */
+  /* #444: @120 = horzcat(@118, @117, @114, @97) */
+  rr=w120;
+  *rr++ = w118;
+  *rr++ = w117;
+  *rr++ = w114;
+  *rr++ = w097;
+  /* #445: @120 = @120' */
+  /* #446: @70 = horzcat(@72, @73, @74, @120) */
+  rr=w070;
+  for (i=0, cs=w072; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w073; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w074; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w120; i<4; ++i) *rr++ = *cs++;
+  /* #447: @121 = @70' */
+  for (i=0, rr=w121, cs=w070; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #448: @72 = mac(@121,@10,@13) */
+  casadi_copy(w013, 4, w072);
+  for (i=0, rr=w072; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w121+j, ct=w010+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #449: @60 = (@60+@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++) += (*cs++);
+  /* #450: @60 = (2.*@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #451: @118 = @60[1] */
+  for (rr=(&w118), cs=w060+1; cs!=w060+2; cs+=1) *rr++ = *cs;
+  /* #452: @117 = @60[2] */
+  for (rr=(&w117), cs=w060+2; cs!=w060+3; cs+=1) *rr++ = *cs;
+  /* #453: @114 = @60[3] */
+  for (rr=(&w114), cs=w060+3; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #454: @88 = vertcat(@118, @117, @114) */
+  rr=w088;
+  *rr++ = w118;
+  *rr++ = w117;
+  *rr++ = w114;
+  /* #455: @122 = mac(@37,@88,@35) */
+  casadi_copy(w035, 3, w122);
+  for (i=0, rr=w122; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w088+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #456: @118 = (-@99) */
+  w118 = (- w099 );
+  /* #457: @123 = horzcat(@113, @118, @100) */
+  rr=w123;
+  *rr++ = w118;
+  *rr++ = w100;
+  /* #458: @123 = @123' */
+  /* #459: @118 = (-@101) */
+  w118 = (- w101 );
+  /* #460: @124 = horzcat(@99, @113, @118) */
+  rr=w124;
+  *rr++ = w099;
+  *rr++ = w118;
+  /* #461: @124 = @124' */
+  /* #462: @118 = (-@100) */
+  w118 = (- w100 );
+  /* #463: @125 = horzcat(@118, @101, @113) */
+  rr=w125;
+  *rr++ = w118;
+  *rr++ = w101;
+  /* #464: @125 = @125' */
+  /* #465: @65 = horzcat(@123, @124, @125) */
+  rr=w065;
+  for (i=0, cs=w123; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w124; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w125; i<2; ++i) *rr++ = *cs++;
+  /* #466: @62 = @65' */
+  casadi_trans(w065,casadi_s8, w062, casadi_s8, iw);
+  /* #467: @65 = (@2*@62) */
+  for (i=0, rr=w065, cs=w062; i<6; ++i) (*rr++)  = (w002*(*cs++));
+  /* #468: @65 = (-@65) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) *rr++ = (- *cs++ );
+  /* #469: @65 = (@31?@65:0) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #470: @126 = dense(@65) */
+  casadi_densify(w065, casadi_s8, w126, 0);
+  /* #471: @127 = vertcat(@101, @100, @99) */
+  rr=w127;
+  *rr++ = w101;
+  *rr++ = w100;
+  *rr++ = w099;
+  /* #472: @118 = dot(@36, @127) */
+  w118 = casadi_dot(3, w036, w127);
+  /* #473: @118 = (@118/@30) */
+  w118 /= w030;
+  /* #474: @117 = (@2*@118) */
+  w117  = (w002*w118);
+  /* #475: @114 = (@44*@117) */
+  w114  = (w044*w117);
+  /* #476: @97 = (@47*@117) */
+  w097  = (w047*w117);
+  /* #477: @116 = (@43*@97) */
+  w116  = (w043*w097);
+  /* #478: @116 = (@114-@116) */
+  w116  = (w114-w116);
+  /* #479: @116 = (@116/@48) */
+  w116 /= w048;
+  /* #480: @115 = (@45*@114) */
+  w115  = (w045*w114);
+  /* #481: @116 = (@116-@115) */
+  w116 -= w115;
+  /* #482: @128 = @116[0, 0, 0] */
+  for (cii=casadi_s0, rr=w128, cs=(&w116); cii!=casadi_s0+3; ++cii) *rr++ = cs[*cii];
+  /* #483: @129 = dense(@128) */
+  casadi_densify(w128, casadi_s1, w129, 0);
+  /* #484: @130 = (@42*@117) */
+  for (i=0, rr=w130, cr=w042; i<9; ++i) (*rr++)  = ((*cr++)*w117);
+  /* #485: @62 = (@62/@46) */
+  for (i=0, rr=w062; i<6; ++i) (*rr++) /= w046;
+  /* #486: @131 = dense(@62) */
+  casadi_densify(w062, casadi_s8, w131, 0);
+  /* #487: @132 = (@77*@118) */
+  for (i=0, rr=w132, cr=w077; i<9; ++i) (*rr++)  = ((*cr++)*w118);
+  /* #488: @131 = (@131-@132) */
+  for (i=0, rr=w131, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #489: @132 = (@43*@131) */
+  for (i=0, rr=w132, cs=w131; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #490: @130 = (@130+@132) */
+  for (i=0, rr=w130, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #491: @129 = (@129-@130) */
+  for (i=0, rr=w129, cs=w130; i<9; ++i) (*rr++) -= (*cs++);
+  /* #492: @128 = (@127/@46) */
+  for (i=0, rr=w128, cr=w127; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #493: @133 = (@83*@118) */
+  for (i=0, rr=w133, cr=w083; i<3; ++i) (*rr++)  = ((*cr++)*w118);
+  /* #494: @128 = (@128-@133) */
+  for (i=0, rr=w128, cs=w133; i<3; ++i) (*rr++) -= (*cs++);
+  /* #495: @133 = @128' */
+  casadi_copy(w128, 3, w133);
+  /* #496: @130 = mac(@38,@133,@49) */
+  casadi_copy(w049, 9, w130);
+  for (i=0, rr=w130; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w038+j, ct=w133+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #497: @132 = mac(@128,@39,@49) */
+  casadi_copy(w049, 9, w132);
+  for (i=0, rr=w132; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w128+j, ct=w039+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #498: @130 = (@130+@132) */
+  for (i=0, rr=w130, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #499: @132 = (@50*@130) */
+  for (i=0, rr=w132, cs=w130; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #500: @134 = (@51*@116) */
+  for (i=0, rr=w134, cr=w051; i<9; ++i) (*rr++)  = ((*cr++)*w116);
+  /* #501: @132 = (@132-@134) */
+  for (i=0, rr=w132, cs=w134; i<9; ++i) (*rr++) -= (*cs++);
+  /* #502: @129 = (@129+@132) */
+  for (i=0, rr=w129, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #503: @129 = (@32?@129:0) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #504: @126 = (@126+@129) */
+  for (i=0, rr=w126, cs=w129; i<9; ++i) (*rr++) += (*cs++);
+  /* #505: @135 = mac(@126,@40,@35) */
+  casadi_copy(w035, 3, w135);
+  for (i=0, rr=w135; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w126+j, ct=w040+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #506: @122 = (@122+@135) */
+  for (i=0, rr=w122, cs=w135; i<3; ++i) (*rr++) += (*cs++);
+  /* #507: @62 = vertcat(@101, @100, @99, @122) */
+  rr=w062;
+  *rr++ = w101;
+  *rr++ = w100;
+  *rr++ = w099;
+  for (i=0, cs=w122; i<3; ++i) *rr++ = *cs++;
+  /* #508: @62 = @62' */
+  /* #509: @65 = mac(@62,@64,@1) */
+  casadi_copy(w001, 6, w065);
+  for (i=0, rr=w065; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w062+j, ct=wr064+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #510: @65 = @65' */
+  /* #511: @63 = mac(@62,@68,@1) */
+  casadi_copy(w001, 6, w063);
+  for (i=0, rr=w063; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w062+j, ct=w068+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #512: @63 = @63' */
+  /* #513: @65 = (@65+@63) */
+  for (i=0, rr=w065, cs=w063; i<6; ++i) (*rr++) += (*cs++);
+  /* #514: {@115, @119, @136, @122} = vertsplit(@65) */
+  w115 = w065[0];
+  w119 = w065[1];
+  w136 = w065[2];
+  casadi_copy(w065+3, 3, w122);
+  /* #515: @135 = mac(@41,@122,@35) */
+  casadi_copy(w035, 3, w135);
+  for (i=0, rr=w135; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w122+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #516: @129 = @126' */
+  for (i=0, rr=w129, cs=w126; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #517: @137 = mac(@129,@61,@35) */
+  casadi_copy(w035, 3, w137);
+  for (i=0, rr=w137; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w129+j, ct=w061+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #518: @135 = (@135+@137) */
+  for (i=0, rr=w135, cs=w137; i<3; ++i) (*rr++) += (*cs++);
+  /* #519: {@138, @139, @140} = vertsplit(@135) */
+  w138 = w135[0];
+  w139 = w135[1];
+  w140 = w135[2];
+  /* #520: @60 = @13; (@60[3] += @140) */
+  casadi_copy(w013, 4, w060);
+  for (rr=w060+3, cs=(&w140); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #521: (@60[2] += @139) */
+  for (rr=w060+2, cs=(&w139); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #522: (@60[1] += @138) */
+  for (rr=w060+1, cs=(&w138); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #523: @60 = (2.*@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #524: @121 = mac(@60,@15,@16) */
+  casadi_copy(w016, 16, w121);
+  for (i=0, rr=w121; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w060+j, ct=w015+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #525: @71 = (@71+@121) */
+  for (i=0, rr=w071, cs=w121; i<16; ++i) (*rr++) += (*cs++);
+  /* #526: @121 = @71' */
+  for (i=0, rr=w121, cs=w071; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #527: {@72, @73, @74, @120} = horzsplit(@121) */
+  casadi_copy(w121, 4, w072);
+  casadi_copy(w121+4, 4, w073);
+  casadi_copy(w121+8, 4, w074);
+  casadi_copy(w121+12, 4, w120);
+  /* #528: @120 = @120' */
+  /* #529: {@138, @139, @140, @141} = horzsplit(@120) */
+  w138 = w120[0];
+  w139 = w120[1];
+  w140 = w120[2];
+  w141 = w120[3];
+  /* #530: @5 = @4; (@5[4] += @141) */
+  casadi_copy(w004, 8, w005);
+  for (rr=w005+4, cs=(&w141); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #531: (@5[5] += @140) */
+  for (rr=w005+5, cs=(&w140); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #532: @139 = (-@139) */
+  w139 = (- w139 );
+  /* #533: (@5[6] += @139) */
+  for (rr=w005+6, cs=(&w139); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #534: (@5[7] += @138) */
+  for (rr=w005+7, cs=(&w138); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #535: @74 = @74' */
+  /* #536: {@138, @139, @140, @141} = horzsplit(@74) */
+  w138 = w074[0];
+  w139 = w074[1];
+  w140 = w074[2];
+  w141 = w074[3];
+  /* #537: @141 = (-@141) */
+  w141 = (- w141 );
+  /* #538: (@5[5] += @141) */
+  for (rr=w005+5, cs=(&w141); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #539: (@5[4] += @140) */
+  for (rr=w005+4, cs=(&w140); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #540: (@5[7] += @139) */
+  for (rr=w005+7, cs=(&w139); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #541: (@5[6] += @138) */
+  for (rr=w005+6, cs=(&w138); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #542: @73 = @73' */
+  /* #543: {@138, @139, @140, @141} = horzsplit(@73) */
+  w138 = w073[0];
+  w139 = w073[1];
+  w140 = w073[2];
+  w141 = w073[3];
+  /* #544: (@5[6] += @141) */
+  for (rr=w005+6, cs=(&w141); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #545: @140 = (-@140) */
+  w140 = (- w140 );
+  /* #546: (@5[7] += @140) */
+  for (rr=w005+7, cs=(&w140); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #547: (@5[4] += @139) */
+  for (rr=w005+4, cs=(&w139); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #548: (@5[5] += @138) */
+  for (rr=w005+5, cs=(&w138); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #549: @72 = @72' */
+  /* #550: {@138, @139, @140, @141} = horzsplit(@72) */
+  w138 = w072[0];
+  w139 = w072[1];
+  w140 = w072[2];
+  w141 = w072[3];
+  /* #551: @141 = (-@141) */
+  w141 = (- w141 );
+  /* #552: (@5[7] += @141) */
+  for (rr=w005+7, cs=(&w141); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #553: @140 = (-@140) */
+  w140 = (- w140 );
+  /* #554: (@5[6] += @140) */
+  for (rr=w005+6, cs=(&w140); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #555: @139 = (-@139) */
+  w139 = (- w139 );
+  /* #556: (@5[5] += @139) */
+  for (rr=w005+5, cs=(&w139); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #557: (@5[4] += @138) */
+  for (rr=w005+4, cs=(&w138); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #558: @72 = mac(@21,@60,@13) */
+  casadi_copy(w013, 4, w072);
+  for (i=0, rr=w072; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w021+j, ct=w060+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #559: @60 = mac(@70,@66,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w070+j, ct=w066+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #560: @72 = (@72+@60) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #561: {@138, @139, @140, @141} = vertsplit(@72) */
+  w138 = w072[0];
+  w139 = w072[1];
+  w140 = w072[2];
+  w141 = w072[3];
+  /* #562: @141 = (-@141) */
+  w141 = (- w141 );
+  /* #563: @72 = @13; (@72[3] += @141) */
+  casadi_copy(w013, 4, w072);
+  for (rr=w072+3, cs=(&w141); rr!=w072+4; rr+=1) *rr += *cs++;
+  /* #564: @140 = (-@140) */
+  w140 = (- w140 );
+  /* #565: (@72[2] += @140) */
+  for (rr=w072+2, cs=(&w140); rr!=w072+3; rr+=1) *rr += *cs++;
+  /* #566: @139 = (-@139) */
+  w139 = (- w139 );
+  /* #567: (@72[1] += @139) */
+  for (rr=w072+1, cs=(&w139); rr!=w072+2; rr+=1) *rr += *cs++;
+  /* #568: (@72[0] += @138) */
+  for (rr=w072+0, cs=(&w138); rr!=w072+1; rr+=1) *rr += *cs++;
+  /* #569: @138 = (@93*@103) */
+  w138  = (w093*w103);
+  /* #570: @129 = (@52*@117) */
+  for (i=0, rr=w129, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w117);
+  /* #571: @88 = @88' */
+  /* #572: @126 = mac(@61,@88,@49) */
+  casadi_copy(w049, 9, w126);
+  for (i=0, rr=w126; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w061+j, ct=w088+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #573: @132 = mac(@122,@69,@49) */
+  casadi_copy(w049, 9, w132);
+  for (i=0, rr=w132; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w122+j, ct=w069+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #574: @126 = (@126+@132) */
+  for (i=0, rr=w126, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #575: @132 = (@43*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #576: @129 = (@129+@132) */
+  for (i=0, rr=w129, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #577: @132 = (@129/@46) */
+  for (i=0, rr=w132, cr=w129; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #578: @76 = (@76/@46) */
+  for (i=0, rr=w076; i<9; ++i) (*rr++) /= w046;
+  /* #579: @134 = (@76*@118) */
+  for (i=0, rr=w134, cr=w076; i<9; ++i) (*rr++)  = ((*cr++)*w118);
+  /* #580: @132 = (@132-@134) */
+  for (i=0, rr=w132, cs=w134; i<9; ++i) (*rr++) -= (*cs++);
+  /* #581: @132 = (-@132) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) *rr++ = (- *cs++ );
+  /* #582: @132 = (@32?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #583: @134 = (@2*@126) */
+  for (i=0, rr=w134, cs=w126; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #584: @134 = (-@134) */
+  for (i=0, rr=w134, cs=w134; i<9; ++i) *rr++ = (- *cs++ );
+  /* #585: @134 = (@31?@134:0) */
+  for (i=0, rr=w134, cs=w134; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #586: @132 = (@132+@134) */
+  for (i=0, rr=w132, cs=w134; i<9; ++i) (*rr++) += (*cs++);
+  /* #587: @134 = @132' */
+  for (i=0, rr=w134, cs=w132; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #588: {@122, @88, @135} = horzsplit(@134) */
+  casadi_copy(w134, 3, w122);
+  casadi_copy(w134+3, 3, w088);
+  casadi_copy(w134+6, 3, w135);
+  /* #589: @88 = @88' */
+  /* #590: {@139, NULL, @140} = horzsplit(@88) */
+  w139 = w088[0];
+  w140 = w088[2];
+  /* #591: @136 = (@136+@139) */
+  w136 += w139;
+  /* #592: @122 = @122' */
+  /* #593: {NULL, @139, @141} = horzsplit(@122) */
+  w139 = w122[1];
+  w141 = w122[2];
+  /* #594: @136 = (@136-@139) */
+  w136 -= w139;
+  /* #595: @122 = mac(@78,@128,@35) */
+  casadi_copy(w035, 3, w122);
+  for (i=0, rr=w122; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w078+j, ct=w128+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #596: @134 = (@50*@126) */
+  for (i=0, rr=w134, cs=w126; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #597: @132 = (@52*@116) */
+  for (i=0, rr=w132, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w116);
+  /* #598: @134 = (@134-@132) */
+  for (i=0, rr=w134, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #599: @134 = (@32?@134:0) */
+  for (i=0, rr=w134, cs=w134; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #600: @88 = mac(@134,@38,@35) */
+  casadi_copy(w035, 3, w088);
+  for (i=0, rr=w088; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w134+j, ct=w038+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #601: @122 = (@122+@88) */
+  for (i=0, rr=w122, cs=w088; i<3; ++i) (*rr++) += (*cs++);
+  /* #602: @88 = mac(@39,@134,@80) */
+  casadi_copy(w080, 3, w088);
+  for (i=0, rr=w088; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w039+j, ct=w134+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #603: @137 = mac(@133,@78,@80) */
+  casadi_copy(w080, 3, w137);
+  for (i=0, rr=w137; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w133+j, ct=w078+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #604: @88 = (@88+@137) */
+  for (i=0, rr=w088, cs=w137; i<3; ++i) (*rr++) += (*cs++);
+  /* #605: @88 = @88' */
+  /* #606: @122 = (@122+@88) */
+  for (i=0, rr=w122, cs=w088; i<3; ++i) (*rr++) += (*cs++);
+  /* #607: @88 = (@122/@46) */
+  for (i=0, rr=w088, cr=w122; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #608: @82 = (@82/@46) */
+  for (i=0, rr=w082; i<3; ++i) (*rr++) /= w046;
+  /* #609: @137 = (@82*@118) */
+  for (i=0, rr=w137, cr=w082; i<3; ++i) (*rr++)  = ((*cr++)*w118);
+  /* #610: @88 = (@88-@137) */
+  for (i=0, rr=w088, cs=w137; i<3; ++i) (*rr++) -= (*cs++);
+  /* #611: @139 = dot(@84, @122) */
+  w139 = casadi_dot(3, w084, w122);
+  /* #612: @128 = (@128/@46) */
+  for (i=0, rr=w128; i<3; ++i) (*rr++) /= w046;
+  /* #613: @122 = (@83/@46) */
+  for (i=0, rr=w122, cr=w083; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #614: @137 = (@122*@118) */
+  for (i=0, rr=w137, cr=w122; i<3; ++i) (*rr++)  = ((*cr++)*w118);
+  /* #615: @128 = (@128-@137) */
+  for (i=0, rr=w128, cs=w137; i<3; ++i) (*rr++) -= (*cs++);
+  /* #616: @128 = (-@128) */
+  for (i=0, rr=w128, cs=w128; i<3; ++i) *rr++ = (- *cs++ );
+  /* #617: @142 = dot(@128, @79) */
+  w142 = casadi_dot(3, w128, w079);
+  /* #618: @139 = (@139+@142) */
+  w139 += w142;
+  /* #619: @129 = (-@129) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) *rr++ = (- *cs++ );
+  /* #620: @129 = (@32?@129:0) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #621: @142 = dot(@85, @129) */
+  w142 = casadi_dot(9, w085, w129);
+  /* #622: @129 = (@131/@46) */
+  for (i=0, rr=w129, cr=w131; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #623: @134 = (@77/@46) */
+  for (i=0, rr=w134, cr=w077; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #624: @132 = (@134*@118) */
+  for (i=0, rr=w132, cr=w134; i<9; ++i) (*rr++)  = ((*cr++)*w118);
+  /* #625: @129 = (@129-@132) */
+  for (i=0, rr=w129, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #626: @129 = (-@129) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) *rr++ = (- *cs++ );
+  /* #627: @143 = dot(@129, @75) */
+  w143 = casadi_dot(9, w129, w075);
+  /* #628: @142 = (@142+@143) */
+  w142 += w143;
+  /* #629: @139 = (@139+@142) */
+  w139 += w142;
+  /* #630: @129 = (-@126) */
+  for (i=0, rr=w129, cs=w126; i<9; ++i) *rr++ = (- *cs++ );
+  /* #631: @129 = (@32?@129:0) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #632: @142 = dot(@42, @129) */
+  w142 = casadi_dot(9, w042, w129);
+  /* #633: @143 = dot(@131, @86) */
+  w143 = casadi_dot(9, w131, w086);
+  /* #634: @142 = (@142+@143) */
+  w142 += w143;
+  /* #635: @116 = (@116/@48) */
+  w116 /= w048;
+  /* #636: @143 = (@45/@48) */
+  w143  = (w045/w048);
+  /* #637: @144 = (@143*@114) */
+  w144  = (w143*w114);
+  /* #638: @116 = (@116-@144) */
+  w116 -= w144;
+  /* #639: @116 = (@59*@116) */
+  w116  = (w059*w116);
+  /* #640: @126 = (@32?@126:0) */
+  for (i=0, rr=w126, cs=w126; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #641: @144 = dot(@51, @126) */
+  w144 = casadi_dot(9, w051, w126);
+  /* #642: @145 = dot(@130, @87) */
+  w145 = casadi_dot(9, w130, w087);
+  /* #643: @144 = (@144+@145) */
+  w144 += w145;
+  /* #644: @144 = (-@144) */
+  w144 = (- w144 );
+  /* #645: @128 = project(@126) */
+  casadi_sparsify(w126, w128, casadi_s1, 0);
+  /* #646: (@144[0, 0, 0] += @128) */
+  for (cii=casadi_s0, rr=(&w144), cs=w128; cii!=casadi_s0+3; ++cii, ++cs) rr[*cii] += *cs;
+  /* #647: @145 = (@45*@144) */
+  w145  = (w045*w144);
+  /* #648: @116 = (@116+@145) */
+  w116 += w145;
+  /* #649: @116 = (@44*@116) */
+  w116  = (w044*w116);
+  /* #650: @145 = (@89*@97) */
+  w145  = (w089*w097);
+  /* #651: @116 = (@116-@145) */
+  w116 -= w145;
+  /* #652: @142 = (@142-@116) */
+  w142 -= w116;
+  /* #653: @144 = (@144/@48) */
+  w144 /= w048;
+  /* #654: @116 = (@90/@48) */
+  w116  = (w090/w048);
+  /* #655: @145 = (@116*@114) */
+  w145  = (w116*w114);
+  /* #656: @144 = (@144-@145) */
+  w144 -= w145;
+  /* #657: @145 = (@44*@144) */
+  w145  = (w044*w144);
+  /* #658: @97 = (@90*@97) */
+  w097  = (w090*w097);
+  /* #659: @145 = (@145-@97) */
+  w145 -= w097;
+  /* #660: @142 = (@142+@145) */
+  w142 += w145;
+  /* #661: @114 = (@91*@114) */
+  w114  = (w091*w114);
+  /* #662: @117 = (@90*@117) */
+  w117  = (w090*w117);
+  /* #663: @144 = (@43*@144) */
+  w144  = (w043*w144);
+  /* #664: @117 = (@117+@144) */
+  w117 += w144;
+  /* #665: @117 = (@47*@117) */
+  w117  = (w047*w117);
+  /* #666: @114 = (@114+@117) */
+  w114 += w117;
+  /* #667: @142 = (@142-@114) */
+  w142 -= w114;
+  /* #668: @142 = (@2*@142) */
+  w142  = (w002*w142);
+  /* #669: @139 = (@139+@142) */
+  w139 += w142;
+  /* #670: @139 = (@139/@30) */
+  w139 /= w030;
+  /* #671: @142 = (@58/@30) */
+  w142  = (w058/w030);
+  /* #672: @118 = (@142*@118) */
+  w118  = (w142*w118);
+  /* #673: @139 = (@139-@118) */
+  w139 -= w118;
+  /* #674: @128 = (@36*@139) */
+  for (i=0, rr=w128, cr=w036; i<3; ++i) (*rr++)  = ((*cr++)*w139);
+  /* #675: @127 = (@58*@127) */
+  for (i=0, rr=w127, cs=w127; i<3; ++i) (*rr++)  = (w058*(*cs++));
+  /* #676: @128 = (@128+@127) */
+  for (i=0, rr=w128, cs=w127; i<3; ++i) (*rr++) += (*cs++);
+  /* #677: @88 = (@88+@128) */
+  for (i=0, rr=w088, cs=w128; i<3; ++i) (*rr++) += (*cs++);
+  /* #678: {@139, @118, @114} = vertsplit(@88) */
+  w139 = w088[0];
+  w118 = w088[1];
+  w114 = w088[2];
+  /* #679: @136 = (@136+@114) */
+  w136 += w114;
+  /* #680: @114 = (@136/@12) */
+  w114  = (w136/w012);
+  /* #681: @117 = (@93/@12) */
+  w117  = (w093/w012);
+  /* #682: @144 = (@117*@105) */
+  w144  = (w117*w105);
+  /* #683: @114 = (@114-@144) */
+  w114 -= w144;
+  /* #684: @144 = (@7*@114) */
+  w144  = (w007*w114);
+  /* #685: @138 = (@138+@144) */
+  w138 += w144;
+  /* #686: (@72[3] += @138) */
+  for (rr=w072+3, cs=(&w138); rr!=w072+4; rr+=1) *rr += *cs++;
+  /* #687: @138 = (@92*@103) */
+  w138  = (w092*w103);
+  /* #688: @135 = @135' */
+  /* #689: {@144, @145, NULL} = horzsplit(@135) */
+  w144 = w135[0];
+  w145 = w135[1];
+  /* #690: @119 = (@119-@144) */
+  w119 -= w144;
+  /* #691: @119 = (@119+@141) */
+  w119 += w141;
+  /* #692: @119 = (@119+@118) */
+  w119 += w118;
+  /* #693: @118 = (@119/@12) */
+  w118  = (w119/w012);
+  /* #694: @141 = (@92/@12) */
+  w141  = (w092/w012);
+  /* #695: @144 = (@141*@105) */
+  w144  = (w141*w105);
+  /* #696: @118 = (@118-@144) */
+  w118 -= w144;
+  /* #697: @144 = (@7*@118) */
+  w144  = (w007*w118);
+  /* #698: @138 = (@138+@144) */
+  w138 += w144;
+  /* #699: (@72[2] += @138) */
+  for (rr=w072+2, cs=(&w138); rr!=w072+3; rr+=1) *rr += *cs++;
+  /* #700: @103 = (@55*@103) */
+  w103  = (w055*w103);
+  /* #701: @115 = (@115+@145) */
+  w115 += w145;
+  /* #702: @115 = (@115-@140) */
+  w115 -= w140;
+  /* #703: @115 = (@115+@139) */
+  w115 += w139;
+  /* #704: @139 = (@115/@12) */
+  w139  = (w115/w012);
+  /* #705: @140 = (@55/@12) */
+  w140  = (w055/w012);
+  /* #706: @145 = (@140*@105) */
+  w145  = (w140*w105);
+  /* #707: @139 = (@139-@145) */
+  w139 -= w145;
+  /* #708: @145 = (@7*@139) */
+  w145  = (w007*w139);
+  /* #709: @103 = (@103+@145) */
+  w103 += w145;
+  /* #710: (@72[1] += @103) */
+  for (rr=w072+1, cs=(&w103); rr!=w072+2; rr+=1) *rr += *cs++;
+  /* #711: @103 = (@105/@53) */
+  w103  = (w105/w053);
+  /* #712: @145 = (@95/@53) */
+  w145  = (w095/w053);
+  /* #713: @138 = (2.*@12) */
+  w138 = (2.* w012 );
+  /* #714: @144 = (@138*@105) */
+  w144  = (w138*w105);
+  /* #715: @9 = (2.*@9) */
+  w009 = (2.* w009 );
+  /* #716: @97 = (@9*@110) */
+  w097  = (w009*w110);
+  /* #717: @144 = (@144+@97) */
+  w144 += w097;
+  /* #718: @97 = (@145*@144) */
+  w097  = (w145*w144);
+  /* #719: @103 = (@103-@97) */
+  w103 -= w097;
+  /* #720: @103 = (@56*@103) */
+  w103  = (w056*w103);
+  /* #721: @102 = (@93*@102) */
+  w102  = (w093*w102);
+  /* #722: @114 = (@28*@114) */
+  w114  = (w028*w114);
+  /* #723: @102 = (@102+@114) */
+  w102 += w114;
+  /* #724: @102 = (@2*@102) */
+  w102  = (w002*w102);
+  /* #725: @104 = (@92*@104) */
+  w104  = (w092*w104);
+  /* #726: @118 = (@26*@118) */
+  w118  = (w026*w118);
+  /* #727: @104 = (@104+@118) */
+  w104 += w118;
+  /* #728: @104 = (@2*@104) */
+  w104  = (w002*w104);
+  /* #729: @102 = (@102+@104) */
+  w102 += w104;
+  /* #730: @106 = (@55*@106) */
+  w106  = (w055*w106);
+  /* #731: @139 = (@8*@139) */
+  w139  = (w008*w139);
+  /* #732: @106 = (@106+@139) */
+  w106 += w139;
+  /* #733: @106 = (@2*@106) */
+  w106  = (w002*w106);
+  /* #734: @102 = (@102+@106) */
+  w102 += w106;
+  /* #735: @102 = (2.*@102) */
+  w102 = (2.* w102 );
+  /* #736: @106 = (@95*@102) */
+  w106  = (w095*w102);
+  /* #737: @103 = (@103+@106) */
+  w103 += w106;
+  /* #738: @103 = (-@103) */
+  w103 = (- w103 );
+  /* #739: (@72[0] += @103) */
+  for (rr=w072+0, cs=(&w103); rr!=w072+1; rr+=1) *rr += *cs++;
+  /* #740: @99 = (@99/@12) */
+  w099 /= w012;
+  /* #741: @103 = (@29/@12) */
+  w103  = (w029/w012);
+  /* #742: @106 = (@103*@105) */
+  w106  = (w103*w105);
+  /* #743: @99 = (@99-@106) */
+  w099 -= w106;
+  /* #744: @99 = (@0*@99) */
+  w099  = (w000*w099);
+  /* #745: @136 = (@29*@136) */
+  w136  = (w029*w136);
+  /* #746: @99 = (@99+@136) */
+  w099 += w136;
+  /* #747: @99 = (-@99) */
+  w099 = (- w099 );
+  /* #748: @100 = (@100/@12) */
+  w100 /= w012;
+  /* #749: @136 = (@27/@12) */
+  w136  = (w027/w012);
+  /* #750: @106 = (@136*@105) */
+  w106  = (w136*w105);
+  /* #751: @100 = (@100-@106) */
+  w100 -= w106;
+  /* #752: @100 = (@57*@100) */
+  w100  = (w057*w100);
+  /* #753: @119 = (@27*@119) */
+  w119  = (w027*w119);
+  /* #754: @100 = (@100+@119) */
+  w100 += w119;
+  /* #755: @99 = (@99-@100) */
+  w099 -= w100;
+  /* #756: @101 = (@101/@12) */
+  w101 /= w012;
+  /* #757: @100 = (@25/@12) */
+  w100  = (w025/w012);
+  /* #758: @119 = (@100*@105) */
+  w119  = (w100*w105);
+  /* #759: @101 = (@101-@119) */
+  w101 -= w119;
+  /* #760: @101 = (@54*@101) */
+  w101  = (w054*w101);
+  /* #761: @115 = (@25*@115) */
+  w115  = (w025*w115);
+  /* #762: @101 = (@101+@115) */
+  w101 += w115;
+  /* #763: @99 = (@99-@101) */
+  w099 -= w101;
+  /* #764: @110 = (@110/@53) */
+  w110 /= w053;
+  /* #765: @101 = (@96/@53) */
+  w101  = (w096/w053);
+  /* #766: @144 = (@101*@144) */
+  w144  = (w101*w144);
+  /* #767: @110 = (@110-@144) */
+  w110 -= w144;
+  /* #768: @110 = (@56*@110) */
+  w110  = (w056*w110);
+  /* #769: @102 = (@96*@102) */
+  w102  = (w096*w102);
+  /* #770: @110 = (@110+@102) */
+  w110 += w102;
+  /* #771: @99 = (@99+@110) */
+  w099 += w110;
+  /* #772: @99 = (@99/@12) */
+  w099 /= w012;
+  /* #773: @110 = (@94/@12) */
+  w110  = (w094/w012);
+  /* #774: @105 = (@110*@105) */
+  w105  = (w110*w105);
+  /* #775: @99 = (@99-@105) */
+  w099 -= w105;
+  /* #776: @135 = (@3*@99) */
+  for (i=0, rr=w135, cr=w003; i<3; ++i) (*rr++)  = ((*cr++)*w099);
+  /* #777: @81 = (@94*@81) */
+  for (i=0, rr=w081, cs=w081; i<3; ++i) (*rr++)  = (w094*(*cs++));
+  /* #778: @135 = (@135+@81) */
+  for (i=0, rr=w135, cs=w081; i<3; ++i) (*rr++) += (*cs++);
+  /* #779: (@72[1:4] += @135) */
+  for (rr=w072+1, cs=w135; rr!=w072+4; rr+=1) *rr += *cs++;
+  /* #780: @60 = (@11?@72:0) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #781: @72 = (-@72) */
+  for (i=0, rr=w072, cs=w072; i<4; ++i) *rr++ = (- *cs++ );
+  /* #782: @72 = (@6?@72:0) */
+  for (i=0, rr=w072, cs=w072; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #783: @60 = (@60+@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++) += (*cs++);
+  /* #784: (@5[:4] += @60) */
+  for (rr=w005+0, cs=w060; rr!=w005+4; rr+=1) *rr += *cs++;
+  /* #785: @34 = mac(@23,@5,@4) */
+  casadi_copy(w004, 8, w034);
+  for (i=0, rr=w034; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w023+j, ct=w005+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  /* #786: @98 = @33; (@98[:8] += @34) */
+  casadi_copy(w033, 14, w098);
+  for (rr=w098+0, cs=w034; rr!=w098+8; rr+=1) *rr += *cs++;
+  /* #787: {@99, @105, @102, @144, @115, @119, @106, @139, @104, @118, @114, @97, @146, @147} = vertsplit(@98) */
+  w099 = w098[0];
+  w105 = w098[1];
+  w102 = w098[2];
+  w144 = w098[3];
+  w115 = w098[4];
+  w119 = w098[5];
+  w106 = w098[6];
+  w139 = w098[7];
+  w104 = w098[8];
+  w118 = w098[9];
+  w114 = w098[10];
+  w097 = w098[11];
+  w146 = w098[12];
+  w147 = w098[13];
+  /* #788: @148 = vertcat(@109, @111, @108, @107, @99, @105, @102, @144, @115, @119, @106, @139, @104, @118, @114, @97, @146, @147) */
+  rr=w148;
+  *rr++ = w109;
+  *rr++ = w111;
+  *rr++ = w108;
+  *rr++ = w107;
+  *rr++ = w099;
+  *rr++ = w105;
+  *rr++ = w102;
+  *rr++ = w144;
+  *rr++ = w115;
+  *rr++ = w119;
+  *rr++ = w106;
+  *rr++ = w139;
+  *rr++ = w104;
+  *rr++ = w118;
+  *rr++ = w114;
+  *rr++ = w097;
+  *rr++ = w146;
+  *rr++ = w147;
+  /* #789: @149 = @148[:12] */
+  for (rr=w149, cs=w148+0; cs!=w148+12; cs+=1) *rr++ = *cs;
+  /* #790: (@112[0, 1, 2, 3, 16, 17, 18, 19, 20, 21, 22, 23] = @149) */
+  for (cii=casadi_s9, rr=w112, cs=w149; cii!=casadi_s9+12; ++cii, ++cs) rr[*cii] = *cs;
+  /* #791: (@112[0, 4, 8, 12, 16, 24, 32, 40, 48, 56, 64, 72] = @149) */
+  for (cii=casadi_s10, rr=w112, cs=w149; cii!=casadi_s10+12; ++cii, ++cs) rr[*cii] = *cs;
+  /* #792: @123 = ones(18x1,2nz) */
+  casadi_fill(w123, 2, 1.);
+  /* #793: {NULL, @109, NULL, NULL, NULL, @111, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@123) */
+  w109 = w123[0];
+  w111 = w123[1];
+  /* #794: @108 = vertcat(@113, @109, @113, @113) */
+  rr=(&w108);
+  *rr++ = w109;
+  /* #795: @108 = @108' */
+  /* #796: @60 = mac(@108,@20,@14) */
+  casadi_copy(w014, 4, w060);
+  casadi_mtimes((&w108), casadi_s11, wr020, casadi_s3, w060, casadi_s2, w, 0);
+  /* #797: @60 = @60' */
+  /* #798: @72 = mac(@108,@67,@14) */
+  casadi_copy(w014, 4, w072);
+  casadi_mtimes((&w108), casadi_s11, w067, casadi_s3, w072, casadi_s2, w, 0);
+  /* #799: @72 = @72' */
+  /* #800: @60 = (@60+@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++) += (*cs++);
+  /* #801: {@108, @109, @107, @99} = vertsplit(@60) */
+  w108 = w060[0];
+  w109 = w060[1];
+  w107 = w060[2];
+  w099 = w060[3];
+  /* #802: @111 = sparsity_cast(@111) */
+  /* #803: @34 = mac(@24,@111,@4) */
+  casadi_copy(w004, 8, w034);
+  casadi_mtimes(w024, casadi_s7, (&w111), casadi_s12, w034, casadi_s5, w, 0);
+  /* #804: @60 = @34[:4] */
+  for (rr=w060, cs=w034+0; cs!=w034+4; cs+=1) *rr++ = *cs;
+  /* #805: @72 = (-@60) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) *rr++ = (- *cs++ );
+  /* #806: @72 = (@6?@72:0) */
+  for (i=0, rr=w072, cs=w072; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #807: @60 = (@11?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #808: @72 = (@72+@60) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #809: @111 = @72[0] */
+  for (rr=(&w111), cs=w072+0; cs!=w072+1; cs+=1) *rr++ = *cs;
+  /* #810: @105 = @72[1] */
+  for (rr=(&w105), cs=w072+1; cs!=w072+2; cs+=1) *rr++ = *cs;
+  /* #811: @102 = (-@105) */
+  w102 = (- w105 );
+  /* #812: @144 = @72[2] */
+  for (rr=(&w144), cs=w072+2; cs!=w072+3; cs+=1) *rr++ = *cs;
+  /* #813: @115 = (-@144) */
+  w115 = (- w144 );
+  /* #814: @119 = @72[3] */
+  for (rr=(&w119), cs=w072+3; cs!=w072+4; cs+=1) *rr++ = *cs;
+  /* #815: @106 = (-@119) */
+  w106 = (- w119 );
+  /* #816: @60 = vertcat(@111, @102, @115, @106) */
+  rr=w060;
+  *rr++ = w111;
+  *rr++ = w102;
+  *rr++ = w115;
+  *rr++ = w106;
+  /* #817: @73 = @60' */
+  casadi_copy(w060, 4, w073);
+  /* #818: @70 = mac(@66,@73,@16) */
+  casadi_copy(w016, 16, w070);
+  for (i=0, rr=w070; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w066+j, ct=w073+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #819: @135 = @72[1:4] */
+  for (rr=w135, cs=w072+1; cs!=w072+4; cs+=1) *rr++ = *cs;
+  /* #820: @102 = dot(@3, @135) */
+  w102 = casadi_dot(3, w003, w135);
+  /* #821: @102 = (@102/@12) */
+  w102 /= w012;
+  /* #822: @115 = (@96*@102) */
+  w115  = (w096*w102);
+  /* #823: @106 = (@95*@111) */
+  w106  = (w095*w111);
+  /* #824: @115 = (@115-@106) */
+  w115 -= w106;
+  /* #825: @115 = (2.*@115) */
+  w115 = (2.* w115 );
+  /* #826: @115 = (@2*@115) */
+  w115  = (w002*w115);
+  /* #827: @106 = (@8*@115) */
+  w106  = (w008*w115);
+  /* #828: @139 = (@7*@105) */
+  w139  = (w007*w105);
+  /* #829: @106 = (@106+@139) */
+  w106 += w139;
+  /* #830: @106 = (@106/@12) */
+  w106 /= w012;
+  /* #831: @139 = (@25*@102) */
+  w139  = (w025*w102);
+  /* #832: @106 = (@106-@139) */
+  w106 -= w139;
+  /* #833: @139 = (@26*@115) */
+  w139  = (w026*w115);
+  /* #834: @104 = (@7*@144) */
+  w104  = (w007*w144);
+  /* #835: @139 = (@139+@104) */
+  w139 += w104;
+  /* #836: @139 = (@139/@12) */
+  w139 /= w012;
+  /* #837: @104 = (@27*@102) */
+  w104  = (w027*w102);
+  /* #838: @139 = (@139-@104) */
+  w139 -= w104;
+  /* #839: @104 = (@28*@115) */
+  w104  = (w028*w115);
+  /* #840: @118 = (@7*@119) */
+  w118  = (w007*w119);
+  /* #841: @104 = (@104+@118) */
+  w104 += w118;
+  /* #842: @104 = (@104/@12) */
+  w104 /= w012;
+  /* #843: @118 = (@29*@102) */
+  w118  = (w029*w102);
+  /* #844: @104 = (@104-@118) */
+  w104 -= w118;
+  /* #845: @72 = mac(@17,@60,@13) */
+  casadi_copy(w013, 4, w072);
+  for (i=0, rr=w072; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w060+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #846: @118 = @34[4] */
+  for (rr=(&w118), cs=w034+4; cs!=w034+5; cs+=1) *rr++ = *cs;
+  /* #847: @114 = @34[5] */
+  for (rr=(&w114), cs=w034+5; cs!=w034+6; cs+=1) *rr++ = *cs;
+  /* #848: @97 = (-@114) */
+  w097 = (- w114 );
+  /* #849: @146 = @34[6] */
+  for (rr=(&w146), cs=w034+6; cs!=w034+7; cs+=1) *rr++ = *cs;
+  /* #850: @147 = (-@146) */
+  w147 = (- w146 );
+  /* #851: @150 = @34[7] */
+  for (rr=(&w150), cs=w034+7; cs!=w034+8; cs+=1) *rr++ = *cs;
+  /* #852: @151 = (-@150) */
+  w151 = (- w150 );
+  /* #853: @60 = horzcat(@118, @97, @147, @151) */
+  rr=w060;
+  *rr++ = w118;
+  *rr++ = w097;
+  *rr++ = w147;
+  *rr++ = w151;
+  /* #854: @60 = @60' */
+  /* #855: @73 = horzcat(@114, @118, @151, @146) */
+  rr=w073;
+  *rr++ = w114;
+  *rr++ = w118;
+  *rr++ = w151;
+  *rr++ = w146;
+  /* #856: @73 = @73' */
+  /* #857: @74 = horzcat(@146, @150, @118, @97) */
+  rr=w074;
+  *rr++ = w146;
+  *rr++ = w150;
+  *rr++ = w118;
+  *rr++ = w097;
+  /* #858: @74 = @74' */
+  /* #859: @120 = horzcat(@150, @147, @114, @118) */
+  rr=w120;
+  *rr++ = w150;
+  *rr++ = w147;
+  *rr++ = w114;
+  *rr++ = w118;
+  /* #860: @120 = @120' */
+  /* #861: @121 = horzcat(@60, @73, @74, @120) */
+  rr=w121;
+  for (i=0, cs=w060; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w073; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w074; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w120; i<4; ++i) *rr++ = *cs++;
+  /* #862: @71 = @121' */
+  for (i=0, rr=w071, cs=w121; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #863: @60 = mac(@71,@10,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w071+j, ct=w010+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #864: @72 = (@72+@60) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #865: @72 = (2.*@72) */
+  for (i=0, rr=w072, cs=w072; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #866: @150 = @72[1] */
+  for (rr=(&w150), cs=w072+1; cs!=w072+2; cs+=1) *rr++ = *cs;
+  /* #867: @147 = @72[2] */
+  for (rr=(&w147), cs=w072+2; cs!=w072+3; cs+=1) *rr++ = *cs;
+  /* #868: @114 = @72[3] */
+  for (rr=(&w114), cs=w072+3; cs!=w072+4; cs+=1) *rr++ = *cs;
+  /* #869: @81 = vertcat(@150, @147, @114) */
+  rr=w081;
+  *rr++ = w150;
+  *rr++ = w147;
+  *rr++ = w114;
+  /* #870: @88 = mac(@37,@81,@35) */
+  casadi_copy(w035, 3, w088);
+  for (i=0, rr=w088; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w081+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #871: @150 = (-@104) */
+  w150 = (- w104 );
+  /* #872: @123 = horzcat(@113, @150, @139) */
+  rr=w123;
+  *rr++ = w150;
+  *rr++ = w139;
+  /* #873: @123 = @123' */
+  /* #874: @150 = (-@106) */
+  w150 = (- w106 );
+  /* #875: @124 = horzcat(@104, @113, @150) */
+  rr=w124;
+  *rr++ = w104;
+  *rr++ = w150;
+  /* #876: @124 = @124' */
+  /* #877: @150 = (-@139) */
+  w150 = (- w139 );
+  /* #878: @125 = horzcat(@150, @106, @113) */
+  rr=w125;
+  *rr++ = w150;
+  *rr++ = w106;
+  /* #879: @125 = @125' */
+  /* #880: @65 = horzcat(@123, @124, @125) */
+  rr=w065;
+  for (i=0, cs=w123; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w124; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w125; i<2; ++i) *rr++ = *cs++;
+  /* #881: @63 = @65' */
+  casadi_trans(w065,casadi_s8, w063, casadi_s8, iw);
+  /* #882: @65 = (@2*@63) */
+  for (i=0, rr=w065, cs=w063; i<6; ++i) (*rr++)  = (w002*(*cs++));
+  /* #883: @65 = (-@65) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) *rr++ = (- *cs++ );
+  /* #884: @65 = (@31?@65:0) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #885: @126 = dense(@65) */
+  casadi_densify(w065, casadi_s8, w126, 0);
+  /* #886: @128 = vertcat(@106, @139, @104) */
+  rr=w128;
+  *rr++ = w106;
+  *rr++ = w139;
+  *rr++ = w104;
+  /* #887: @150 = dot(@36, @128) */
+  w150 = casadi_dot(3, w036, w128);
+  /* #888: @150 = (@150/@30) */
+  w150 /= w030;
+  /* #889: @147 = (@2*@150) */
+  w147  = (w002*w150);
+  /* #890: @114 = (@44*@147) */
+  w114  = (w044*w147);
+  /* #891: @118 = (@47*@147) */
+  w118  = (w047*w147);
+  /* #892: @146 = (@43*@118) */
+  w146  = (w043*w118);
+  /* #893: @146 = (@114-@146) */
+  w146  = (w114-w146);
+  /* #894: @146 = (@146/@48) */
+  w146 /= w048;
+  /* #895: @97 = (@45*@114) */
+  w097  = (w045*w114);
+  /* #896: @146 = (@146-@97) */
+  w146 -= w097;
+  /* #897: @127 = @146[0, 0, 0] */
+  for (cii=casadi_s0, rr=w127, cs=(&w146); cii!=casadi_s0+3; ++cii) *rr++ = cs[*cii];
+  /* #898: @130 = dense(@127) */
+  casadi_densify(w127, casadi_s1, w130, 0);
+  /* #899: @131 = (@42*@147) */
+  for (i=0, rr=w131, cr=w042; i<9; ++i) (*rr++)  = ((*cr++)*w147);
+  /* #900: @63 = (@63/@46) */
+  for (i=0, rr=w063; i<6; ++i) (*rr++) /= w046;
+  /* #901: @129 = dense(@63) */
+  casadi_densify(w063, casadi_s8, w129, 0);
+  /* #902: @132 = (@77*@150) */
+  for (i=0, rr=w132, cr=w077; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #903: @129 = (@129-@132) */
+  for (i=0, rr=w129, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #904: @132 = (@43*@129) */
+  for (i=0, rr=w132, cs=w129; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #905: @131 = (@131+@132) */
+  for (i=0, rr=w131, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #906: @130 = (@130-@131) */
+  for (i=0, rr=w130, cs=w131; i<9; ++i) (*rr++) -= (*cs++);
+  /* #907: @127 = (@128/@46) */
+  for (i=0, rr=w127, cr=w128; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #908: @137 = (@83*@150) */
+  for (i=0, rr=w137, cr=w083; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #909: @127 = (@127-@137) */
+  for (i=0, rr=w127, cs=w137; i<3; ++i) (*rr++) -= (*cs++);
+  /* #910: @137 = @127' */
+  casadi_copy(w127, 3, w137);
+  /* #911: @131 = mac(@38,@137,@49) */
+  casadi_copy(w049, 9, w131);
+  for (i=0, rr=w131; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w038+j, ct=w137+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #912: @132 = mac(@127,@39,@49) */
+  casadi_copy(w049, 9, w132);
+  for (i=0, rr=w132; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w127+j, ct=w039+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #913: @131 = (@131+@132) */
+  for (i=0, rr=w131, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #914: @132 = (@50*@131) */
+  for (i=0, rr=w132, cs=w131; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #915: @152 = (@51*@146) */
+  for (i=0, rr=w152, cr=w051; i<9; ++i) (*rr++)  = ((*cr++)*w146);
+  /* #916: @132 = (@132-@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #917: @130 = (@130+@132) */
+  for (i=0, rr=w130, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #918: @130 = (@32?@130:0) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #919: @126 = (@126+@130) */
+  for (i=0, rr=w126, cs=w130; i<9; ++i) (*rr++) += (*cs++);
+  /* #920: @133 = mac(@126,@40,@35) */
+  casadi_copy(w035, 3, w133);
+  for (i=0, rr=w133; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w126+j, ct=w040+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #921: @88 = (@88+@133) */
+  for (i=0, rr=w088, cs=w133; i<3; ++i) (*rr++) += (*cs++);
+  /* #922: @63 = vertcat(@106, @139, @104, @88) */
+  rr=w063;
+  *rr++ = w106;
+  *rr++ = w139;
+  *rr++ = w104;
+  for (i=0, cs=w088; i<3; ++i) *rr++ = *cs++;
+  /* #923: @63 = @63' */
+  /* #924: @65 = mac(@63,@64,@1) */
+  casadi_copy(w001, 6, w065);
+  for (i=0, rr=w065; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=wr064+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #925: @65 = @65' */
+  /* #926: @62 = mac(@63,@68,@1) */
+  casadi_copy(w001, 6, w062);
+  for (i=0, rr=w062; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=w068+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #927: @62 = @62' */
+  /* #928: @65 = (@65+@62) */
+  for (i=0, rr=w065, cs=w062; i<6; ++i) (*rr++) += (*cs++);
+  /* #929: {@97, @151, @153, @88} = vertsplit(@65) */
+  w097 = w065[0];
+  w151 = w065[1];
+  w153 = w065[2];
+  casadi_copy(w065+3, 3, w088);
+  /* #930: @133 = mac(@41,@88,@35) */
+  casadi_copy(w035, 3, w133);
+  for (i=0, rr=w133; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w088+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #931: @130 = @126' */
+  for (i=0, rr=w130, cs=w126; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #932: @154 = mac(@130,@61,@35) */
+  casadi_copy(w035, 3, w154);
+  for (i=0, rr=w154; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w130+j, ct=w061+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #933: @133 = (@133+@154) */
+  for (i=0, rr=w133, cs=w154; i<3; ++i) (*rr++) += (*cs++);
+  /* #934: {@155, @156, @157} = vertsplit(@133) */
+  w155 = w133[0];
+  w156 = w133[1];
+  w157 = w133[2];
+  /* #935: @72 = @13; (@72[3] += @157) */
+  casadi_copy(w013, 4, w072);
+  for (rr=w072+3, cs=(&w157); rr!=w072+4; rr+=1) *rr += *cs++;
+  /* #936: (@72[2] += @156) */
+  for (rr=w072+2, cs=(&w156); rr!=w072+3; rr+=1) *rr += *cs++;
+  /* #937: (@72[1] += @155) */
+  for (rr=w072+1, cs=(&w155); rr!=w072+2; rr+=1) *rr += *cs++;
+  /* #938: @72 = (2.*@72) */
+  for (i=0, rr=w072, cs=w072; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #939: @71 = mac(@72,@15,@16) */
+  casadi_copy(w016, 16, w071);
+  for (i=0, rr=w071; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w072+j, ct=w015+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #940: @70 = (@70+@71) */
+  for (i=0, rr=w070, cs=w071; i<16; ++i) (*rr++) += (*cs++);
+  /* #941: @71 = @70' */
+  for (i=0, rr=w071, cs=w070; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #942: {@60, @73, @74, @120} = horzsplit(@71) */
+  casadi_copy(w071, 4, w060);
+  casadi_copy(w071+4, 4, w073);
+  casadi_copy(w071+8, 4, w074);
+  casadi_copy(w071+12, 4, w120);
+  /* #943: @120 = @120' */
+  /* #944: {@155, @156, @157, @158} = horzsplit(@120) */
+  w155 = w120[0];
+  w156 = w120[1];
+  w157 = w120[2];
+  w158 = w120[3];
+  /* #945: @34 = @4; (@34[4] += @158) */
+  casadi_copy(w004, 8, w034);
+  for (rr=w034+4, cs=(&w158); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #946: (@34[5] += @157) */
+  for (rr=w034+5, cs=(&w157); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #947: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #948: (@34[6] += @156) */
+  for (rr=w034+6, cs=(&w156); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #949: (@34[7] += @155) */
+  for (rr=w034+7, cs=(&w155); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #950: @74 = @74' */
+  /* #951: {@155, @156, @157, @158} = horzsplit(@74) */
+  w155 = w074[0];
+  w156 = w074[1];
+  w157 = w074[2];
+  w158 = w074[3];
+  /* #952: @158 = (-@158) */
+  w158 = (- w158 );
+  /* #953: (@34[5] += @158) */
+  for (rr=w034+5, cs=(&w158); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #954: (@34[4] += @157) */
+  for (rr=w034+4, cs=(&w157); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #955: (@34[7] += @156) */
+  for (rr=w034+7, cs=(&w156); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #956: (@34[6] += @155) */
+  for (rr=w034+6, cs=(&w155); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #957: @73 = @73' */
+  /* #958: {@155, @156, @157, @158} = horzsplit(@73) */
+  w155 = w073[0];
+  w156 = w073[1];
+  w157 = w073[2];
+  w158 = w073[3];
+  /* #959: (@34[6] += @158) */
+  for (rr=w034+6, cs=(&w158); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #960: @157 = (-@157) */
+  w157 = (- w157 );
+  /* #961: (@34[7] += @157) */
+  for (rr=w034+7, cs=(&w157); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #962: (@34[4] += @156) */
+  for (rr=w034+4, cs=(&w156); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #963: (@34[5] += @155) */
+  for (rr=w034+5, cs=(&w155); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #964: @60 = @60' */
+  /* #965: {@155, @156, @157, @158} = horzsplit(@60) */
+  w155 = w060[0];
+  w156 = w060[1];
+  w157 = w060[2];
+  w158 = w060[3];
+  /* #966: @158 = (-@158) */
+  w158 = (- w158 );
+  /* #967: (@34[7] += @158) */
+  for (rr=w034+7, cs=(&w158); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #968: @157 = (-@157) */
+  w157 = (- w157 );
+  /* #969: (@34[6] += @157) */
+  for (rr=w034+6, cs=(&w157); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #970: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #971: (@34[5] += @156) */
+  for (rr=w034+5, cs=(&w156); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #972: (@34[4] += @155) */
+  for (rr=w034+4, cs=(&w155); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #973: @60 = mac(@21,@72,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w021+j, ct=w072+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #974: @72 = mac(@121,@66,@13) */
+  casadi_copy(w013, 4, w072);
+  for (i=0, rr=w072; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w121+j, ct=w066+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #975: @60 = (@60+@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++) += (*cs++);
+  /* #976: {@155, @156, @157, @158} = vertsplit(@60) */
+  w155 = w060[0];
+  w156 = w060[1];
+  w157 = w060[2];
+  w158 = w060[3];
+  /* #977: @158 = (-@158) */
+  w158 = (- w158 );
+  /* #978: @60 = @13; (@60[3] += @158) */
+  casadi_copy(w013, 4, w060);
+  for (rr=w060+3, cs=(&w158); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #979: @157 = (-@157) */
+  w157 = (- w157 );
+  /* #980: (@60[2] += @157) */
+  for (rr=w060+2, cs=(&w157); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #981: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #982: (@60[1] += @156) */
+  for (rr=w060+1, cs=(&w156); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #983: (@60[0] += @155) */
+  for (rr=w060+0, cs=(&w155); rr!=w060+1; rr+=1) *rr += *cs++;
+  /* #984: @155 = (@93*@115) */
+  w155  = (w093*w115);
+  /* #985: @130 = (@52*@147) */
+  for (i=0, rr=w130, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w147);
+  /* #986: @81 = @81' */
+  /* #987: @126 = mac(@61,@81,@49) */
+  casadi_copy(w049, 9, w126);
+  for (i=0, rr=w126; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w061+j, ct=w081+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #988: @132 = mac(@88,@69,@49) */
+  casadi_copy(w049, 9, w132);
+  for (i=0, rr=w132; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w088+j, ct=w069+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #989: @126 = (@126+@132) */
+  for (i=0, rr=w126, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #990: @132 = (@43*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #991: @130 = (@130+@132) */
+  for (i=0, rr=w130, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #992: @132 = (@130/@46) */
+  for (i=0, rr=w132, cr=w130; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #993: @152 = (@76*@150) */
+  for (i=0, rr=w152, cr=w076; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #994: @132 = (@132-@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #995: @132 = (-@132) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) *rr++ = (- *cs++ );
+  /* #996: @132 = (@32?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #997: @152 = (@2*@126) */
+  for (i=0, rr=w152, cs=w126; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #998: @152 = (-@152) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) *rr++ = (- *cs++ );
+  /* #999: @152 = (@31?@152:0) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #1000: @132 = (@132+@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #1001: @152 = @132' */
+  for (i=0, rr=w152, cs=w132; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #1002: {@88, @81, @133} = horzsplit(@152) */
+  casadi_copy(w152, 3, w088);
+  casadi_copy(w152+3, 3, w081);
+  casadi_copy(w152+6, 3, w133);
+  /* #1003: @81 = @81' */
+  /* #1004: {@156, NULL, @157} = horzsplit(@81) */
+  w156 = w081[0];
+  w157 = w081[2];
+  /* #1005: @153 = (@153+@156) */
+  w153 += w156;
+  /* #1006: @88 = @88' */
+  /* #1007: {NULL, @156, @158} = horzsplit(@88) */
+  w156 = w088[1];
+  w158 = w088[2];
+  /* #1008: @153 = (@153-@156) */
+  w153 -= w156;
+  /* #1009: @88 = mac(@78,@127,@35) */
+  casadi_copy(w035, 3, w088);
+  for (i=0, rr=w088; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w078+j, ct=w127+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1010: @152 = (@50*@126) */
+  for (i=0, rr=w152, cs=w126; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #1011: @132 = (@52*@146) */
+  for (i=0, rr=w132, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w146);
+  /* #1012: @152 = (@152-@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1013: @152 = (@32?@152:0) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1014: @81 = mac(@152,@38,@35) */
+  casadi_copy(w035, 3, w081);
+  for (i=0, rr=w081; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w152+j, ct=w038+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1015: @88 = (@88+@81) */
+  for (i=0, rr=w088, cs=w081; i<3; ++i) (*rr++) += (*cs++);
+  /* #1016: @81 = mac(@39,@152,@80) */
+  casadi_copy(w080, 3, w081);
+  for (i=0, rr=w081; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w039+j, ct=w152+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #1017: @154 = mac(@137,@78,@80) */
+  casadi_copy(w080, 3, w154);
+  for (i=0, rr=w154; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w137+j, ct=w078+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #1018: @81 = (@81+@154) */
+  for (i=0, rr=w081, cs=w154; i<3; ++i) (*rr++) += (*cs++);
+  /* #1019: @81 = @81' */
+  /* #1020: @88 = (@88+@81) */
+  for (i=0, rr=w088, cs=w081; i<3; ++i) (*rr++) += (*cs++);
+  /* #1021: @81 = (@88/@46) */
+  for (i=0, rr=w081, cr=w088; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1022: @154 = (@82*@150) */
+  for (i=0, rr=w154, cr=w082; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1023: @81 = (@81-@154) */
+  for (i=0, rr=w081, cs=w154; i<3; ++i) (*rr++) -= (*cs++);
+  /* #1024: @156 = dot(@84, @88) */
+  w156 = casadi_dot(3, w084, w088);
+  /* #1025: @127 = (@127/@46) */
+  for (i=0, rr=w127; i<3; ++i) (*rr++) /= w046;
+  /* #1026: @88 = (@122*@150) */
+  for (i=0, rr=w088, cr=w122; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1027: @127 = (@127-@88) */
+  for (i=0, rr=w127, cs=w088; i<3; ++i) (*rr++) -= (*cs++);
+  /* #1028: @127 = (-@127) */
+  for (i=0, rr=w127, cs=w127; i<3; ++i) *rr++ = (- *cs++ );
+  /* #1029: @159 = dot(@127, @79) */
+  w159 = casadi_dot(3, w127, w079);
+  /* #1030: @156 = (@156+@159) */
+  w156 += w159;
+  /* #1031: @130 = (-@130) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1032: @130 = (@32?@130:0) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1033: @159 = dot(@85, @130) */
+  w159 = casadi_dot(9, w085, w130);
+  /* #1034: @130 = (@129/@46) */
+  for (i=0, rr=w130, cr=w129; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1035: @152 = (@134*@150) */
+  for (i=0, rr=w152, cr=w134; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1036: @130 = (@130-@152) */
+  for (i=0, rr=w130, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1037: @130 = (-@130) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1038: @160 = dot(@130, @75) */
+  w160 = casadi_dot(9, w130, w075);
+  /* #1039: @159 = (@159+@160) */
+  w159 += w160;
+  /* #1040: @156 = (@156+@159) */
+  w156 += w159;
+  /* #1041: @130 = (-@126) */
+  for (i=0, rr=w130, cs=w126; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1042: @130 = (@32?@130:0) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1043: @159 = dot(@42, @130) */
+  w159 = casadi_dot(9, w042, w130);
+  /* #1044: @160 = dot(@129, @86) */
+  w160 = casadi_dot(9, w129, w086);
+  /* #1045: @159 = (@159+@160) */
+  w159 += w160;
+  /* #1046: @146 = (@146/@48) */
+  w146 /= w048;
+  /* #1047: @160 = (@143*@114) */
+  w160  = (w143*w114);
+  /* #1048: @146 = (@146-@160) */
+  w146 -= w160;
+  /* #1049: @146 = (@59*@146) */
+  w146  = (w059*w146);
+  /* #1050: @126 = (@32?@126:0) */
+  for (i=0, rr=w126, cs=w126; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1051: @160 = dot(@51, @126) */
+  w160 = casadi_dot(9, w051, w126);
+  /* #1052: @161 = dot(@131, @87) */
+  w161 = casadi_dot(9, w131, w087);
+  /* #1053: @160 = (@160+@161) */
+  w160 += w161;
+  /* #1054: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #1055: @127 = project(@126) */
+  casadi_sparsify(w126, w127, casadi_s1, 0);
+  /* #1056: (@160[0, 0, 0] += @127) */
+  for (cii=casadi_s0, rr=(&w160), cs=w127; cii!=casadi_s0+3; ++cii, ++cs) rr[*cii] += *cs;
+  /* #1057: @161 = (@45*@160) */
+  w161  = (w045*w160);
+  /* #1058: @146 = (@146+@161) */
+  w146 += w161;
+  /* #1059: @146 = (@44*@146) */
+  w146  = (w044*w146);
+  /* #1060: @161 = (@89*@118) */
+  w161  = (w089*w118);
+  /* #1061: @146 = (@146-@161) */
+  w146 -= w161;
+  /* #1062: @159 = (@159-@146) */
+  w159 -= w146;
+  /* #1063: @160 = (@160/@48) */
+  w160 /= w048;
+  /* #1064: @146 = (@116*@114) */
+  w146  = (w116*w114);
+  /* #1065: @160 = (@160-@146) */
+  w160 -= w146;
+  /* #1066: @146 = (@44*@160) */
+  w146  = (w044*w160);
+  /* #1067: @118 = (@90*@118) */
+  w118  = (w090*w118);
+  /* #1068: @146 = (@146-@118) */
+  w146 -= w118;
+  /* #1069: @159 = (@159+@146) */
+  w159 += w146;
+  /* #1070: @114 = (@91*@114) */
+  w114  = (w091*w114);
+  /* #1071: @147 = (@90*@147) */
+  w147  = (w090*w147);
+  /* #1072: @160 = (@43*@160) */
+  w160  = (w043*w160);
+  /* #1073: @147 = (@147+@160) */
+  w147 += w160;
+  /* #1074: @147 = (@47*@147) */
+  w147  = (w047*w147);
+  /* #1075: @114 = (@114+@147) */
+  w114 += w147;
+  /* #1076: @159 = (@159-@114) */
+  w159 -= w114;
+  /* #1077: @159 = (@2*@159) */
+  w159  = (w002*w159);
+  /* #1078: @156 = (@156+@159) */
+  w156 += w159;
+  /* #1079: @156 = (@156/@30) */
+  w156 /= w030;
+  /* #1080: @150 = (@142*@150) */
+  w150  = (w142*w150);
+  /* #1081: @156 = (@156-@150) */
+  w156 -= w150;
+  /* #1082: @127 = (@36*@156) */
+  for (i=0, rr=w127, cr=w036; i<3; ++i) (*rr++)  = ((*cr++)*w156);
+  /* #1083: @128 = (@58*@128) */
+  for (i=0, rr=w128, cs=w128; i<3; ++i) (*rr++)  = (w058*(*cs++));
+  /* #1084: @127 = (@127+@128) */
+  for (i=0, rr=w127, cs=w128; i<3; ++i) (*rr++) += (*cs++);
+  /* #1085: @81 = (@81+@127) */
+  for (i=0, rr=w081, cs=w127; i<3; ++i) (*rr++) += (*cs++);
+  /* #1086: {@156, @150, @159} = vertsplit(@81) */
+  w156 = w081[0];
+  w150 = w081[1];
+  w159 = w081[2];
+  /* #1087: @153 = (@153+@159) */
+  w153 += w159;
+  /* #1088: @159 = (@153/@12) */
+  w159  = (w153/w012);
+  /* #1089: @114 = (@117*@102) */
+  w114  = (w117*w102);
+  /* #1090: @159 = (@159-@114) */
+  w159 -= w114;
+  /* #1091: @114 = (@7*@159) */
+  w114  = (w007*w159);
+  /* #1092: @155 = (@155+@114) */
+  w155 += w114;
+  /* #1093: (@60[3] += @155) */
+  for (rr=w060+3, cs=(&w155); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #1094: @155 = (@92*@115) */
+  w155  = (w092*w115);
+  /* #1095: @133 = @133' */
+  /* #1096: {@114, @147, NULL} = horzsplit(@133) */
+  w114 = w133[0];
+  w147 = w133[1];
+  /* #1097: @151 = (@151-@114) */
+  w151 -= w114;
+  /* #1098: @151 = (@151+@158) */
+  w151 += w158;
+  /* #1099: @151 = (@151+@150) */
+  w151 += w150;
+  /* #1100: @150 = (@151/@12) */
+  w150  = (w151/w012);
+  /* #1101: @158 = (@141*@102) */
+  w158  = (w141*w102);
+  /* #1102: @150 = (@150-@158) */
+  w150 -= w158;
+  /* #1103: @158 = (@7*@150) */
+  w158  = (w007*w150);
+  /* #1104: @155 = (@155+@158) */
+  w155 += w158;
+  /* #1105: (@60[2] += @155) */
+  for (rr=w060+2, cs=(&w155); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #1106: @115 = (@55*@115) */
+  w115  = (w055*w115);
+  /* #1107: @97 = (@97+@147) */
+  w097 += w147;
+  /* #1108: @97 = (@97-@157) */
+  w097 -= w157;
+  /* #1109: @97 = (@97+@156) */
+  w097 += w156;
+  /* #1110: @156 = (@97/@12) */
+  w156  = (w097/w012);
+  /* #1111: @157 = (@140*@102) */
+  w157  = (w140*w102);
+  /* #1112: @156 = (@156-@157) */
+  w156 -= w157;
+  /* #1113: @157 = (@7*@156) */
+  w157  = (w007*w156);
+  /* #1114: @115 = (@115+@157) */
+  w115 += w157;
+  /* #1115: (@60[1] += @115) */
+  for (rr=w060+1, cs=(&w115); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #1116: @115 = (@102/@53) */
+  w115  = (w102/w053);
+  /* #1117: @157 = (@138*@102) */
+  w157  = (w138*w102);
+  /* #1118: @147 = (@9*@111) */
+  w147  = (w009*w111);
+  /* #1119: @157 = (@157+@147) */
+  w157 += w147;
+  /* #1120: @147 = (@145*@157) */
+  w147  = (w145*w157);
+  /* #1121: @115 = (@115-@147) */
+  w115 -= w147;
+  /* #1122: @115 = (@56*@115) */
+  w115  = (w056*w115);
+  /* #1123: @119 = (@93*@119) */
+  w119  = (w093*w119);
+  /* #1124: @159 = (@28*@159) */
+  w159  = (w028*w159);
+  /* #1125: @119 = (@119+@159) */
+  w119 += w159;
+  /* #1126: @119 = (@2*@119) */
+  w119  = (w002*w119);
+  /* #1127: @144 = (@92*@144) */
+  w144  = (w092*w144);
+  /* #1128: @150 = (@26*@150) */
+  w150  = (w026*w150);
+  /* #1129: @144 = (@144+@150) */
+  w144 += w150;
+  /* #1130: @144 = (@2*@144) */
+  w144  = (w002*w144);
+  /* #1131: @119 = (@119+@144) */
+  w119 += w144;
+  /* #1132: @105 = (@55*@105) */
+  w105  = (w055*w105);
+  /* #1133: @156 = (@8*@156) */
+  w156  = (w008*w156);
+  /* #1134: @105 = (@105+@156) */
+  w105 += w156;
+  /* #1135: @105 = (@2*@105) */
+  w105  = (w002*w105);
+  /* #1136: @119 = (@119+@105) */
+  w119 += w105;
+  /* #1137: @119 = (2.*@119) */
+  w119 = (2.* w119 );
+  /* #1138: @105 = (@95*@119) */
+  w105  = (w095*w119);
+  /* #1139: @115 = (@115+@105) */
+  w115 += w105;
+  /* #1140: @115 = (-@115) */
+  w115 = (- w115 );
+  /* #1141: (@60[0] += @115) */
+  for (rr=w060+0, cs=(&w115); rr!=w060+1; rr+=1) *rr += *cs++;
+  /* #1142: @104 = (@104/@12) */
+  w104 /= w012;
+  /* #1143: @115 = (@103*@102) */
+  w115  = (w103*w102);
+  /* #1144: @104 = (@104-@115) */
+  w104 -= w115;
+  /* #1145: @104 = (@0*@104) */
+  w104  = (w000*w104);
+  /* #1146: @153 = (@29*@153) */
+  w153  = (w029*w153);
+  /* #1147: @104 = (@104+@153) */
+  w104 += w153;
+  /* #1148: @104 = (-@104) */
+  w104 = (- w104 );
+  /* #1149: @139 = (@139/@12) */
+  w139 /= w012;
+  /* #1150: @153 = (@136*@102) */
+  w153  = (w136*w102);
+  /* #1151: @139 = (@139-@153) */
+  w139 -= w153;
+  /* #1152: @139 = (@57*@139) */
+  w139  = (w057*w139);
+  /* #1153: @151 = (@27*@151) */
+  w151  = (w027*w151);
+  /* #1154: @139 = (@139+@151) */
+  w139 += w151;
+  /* #1155: @104 = (@104-@139) */
+  w104 -= w139;
+  /* #1156: @106 = (@106/@12) */
+  w106 /= w012;
+  /* #1157: @139 = (@100*@102) */
+  w139  = (w100*w102);
+  /* #1158: @106 = (@106-@139) */
+  w106 -= w139;
+  /* #1159: @106 = (@54*@106) */
+  w106  = (w054*w106);
+  /* #1160: @97 = (@25*@97) */
+  w097  = (w025*w097);
+  /* #1161: @106 = (@106+@97) */
+  w106 += w097;
+  /* #1162: @104 = (@104-@106) */
+  w104 -= w106;
+  /* #1163: @111 = (@111/@53) */
+  w111 /= w053;
+  /* #1164: @157 = (@101*@157) */
+  w157  = (w101*w157);
+  /* #1165: @111 = (@111-@157) */
+  w111 -= w157;
+  /* #1166: @111 = (@56*@111) */
+  w111  = (w056*w111);
+  /* #1167: @119 = (@96*@119) */
+  w119  = (w096*w119);
+  /* #1168: @111 = (@111+@119) */
+  w111 += w119;
+  /* #1169: @104 = (@104+@111) */
+  w104 += w111;
+  /* #1170: @104 = (@104/@12) */
+  w104 /= w012;
+  /* #1171: @102 = (@110*@102) */
+  w102  = (w110*w102);
+  /* #1172: @104 = (@104-@102) */
+  w104 -= w102;
+  /* #1173: @133 = (@3*@104) */
+  for (i=0, rr=w133, cr=w003; i<3; ++i) (*rr++)  = ((*cr++)*w104);
+  /* #1174: @135 = (@94*@135) */
+  for (i=0, rr=w135, cs=w135; i<3; ++i) (*rr++)  = (w094*(*cs++));
+  /* #1175: @133 = (@133+@135) */
+  for (i=0, rr=w133, cs=w135; i<3; ++i) (*rr++) += (*cs++);
+  /* #1176: (@60[1:4] += @133) */
+  for (rr=w060+1, cs=w133; rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #1177: @72 = (@11?@60:0) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #1178: @60 = (-@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (- *cs++ );
+  /* #1179: @60 = (@6?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #1180: @72 = (@72+@60) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #1181: (@34[:4] += @72) */
+  for (rr=w034+0, cs=w072; rr!=w034+4; rr+=1) *rr += *cs++;
+  /* #1182: @5 = mac(@23,@34,@4) */
+  casadi_copy(w004, 8, w005);
+  for (i=0, rr=w005; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w023+j, ct=w034+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  /* #1183: @98 = @33; (@98[:8] += @5) */
+  casadi_copy(w033, 14, w098);
+  for (rr=w098+0, cs=w005; rr!=w098+8; rr+=1) *rr += *cs++;
+  /* #1184: {@104, @102, @111, @119, @157, @106, @97, @139, @151, @153, @115, @105, @156, @144} = vertsplit(@98) */
+  w104 = w098[0];
+  w102 = w098[1];
+  w111 = w098[2];
+  w119 = w098[3];
+  w157 = w098[4];
+  w106 = w098[5];
+  w097 = w098[6];
+  w139 = w098[7];
+  w151 = w098[8];
+  w153 = w098[9];
+  w115 = w098[10];
+  w105 = w098[11];
+  w156 = w098[12];
+  w144 = w098[13];
+  /* #1185: @148 = vertcat(@108, @109, @107, @99, @104, @102, @111, @119, @157, @106, @97, @139, @151, @153, @115, @105, @156, @144) */
+  rr=w148;
+  *rr++ = w108;
+  *rr++ = w109;
+  *rr++ = w107;
+  *rr++ = w099;
+  *rr++ = w104;
+  *rr++ = w102;
+  *rr++ = w111;
+  *rr++ = w119;
+  *rr++ = w157;
+  *rr++ = w106;
+  *rr++ = w097;
+  *rr++ = w139;
+  *rr++ = w151;
+  *rr++ = w153;
+  *rr++ = w115;
+  *rr++ = w105;
+  *rr++ = w156;
+  *rr++ = w144;
+  /* #1186: @149 = @148[:12] */
+  for (rr=w149, cs=w148+0; cs!=w148+12; cs+=1) *rr++ = *cs;
+  /* #1187: (@112[4, 5, 6, 7, 24, 25, 26, 27, 28, 29, 30, 31] = @149) */
+  for (cii=casadi_s13, rr=w112, cs=w149; cii!=casadi_s13+12; ++cii, ++cs) rr[*cii] = *cs;
+  /* #1188: (@112[1, 5, 9, 13, 17, 25, 33, 41, 49, 57, 65, 73] = @149) */
+  for (cii=casadi_s14, rr=w112, cs=w149; cii!=casadi_s14+12; ++cii, ++cs) rr[*cii] = *cs;
+  /* #1189: @123 = ones(18x1,2nz) */
+  casadi_fill(w123, 2, 1.);
+  /* #1190: {NULL, NULL, @108, NULL, NULL, NULL, @109, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@123) */
+  w108 = w123[0];
+  w109 = w123[1];
+  /* #1191: @107 = vertcat(@113, @113, @108, @113) */
+  rr=(&w107);
+  *rr++ = w108;
+  /* #1192: @107 = @107' */
+  /* #1193: @72 = mac(@107,@20,@14) */
+  casadi_copy(w014, 4, w072);
+  casadi_mtimes((&w107), casadi_s15, wr020, casadi_s3, w072, casadi_s2, w, 0);
+  /* #1194: @72 = @72' */
+  /* #1195: @60 = mac(@107,@67,@14) */
+  casadi_copy(w014, 4, w060);
+  casadi_mtimes((&w107), casadi_s15, w067, casadi_s3, w060, casadi_s2, w, 0);
+  /* #1196: @60 = @60' */
+  /* #1197: @72 = (@72+@60) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #1198: {@107, @108, @99, @104} = vertsplit(@72) */
+  w107 = w072[0];
+  w108 = w072[1];
+  w099 = w072[2];
+  w104 = w072[3];
+  /* #1199: @109 = sparsity_cast(@109) */
+  /* #1200: @5 = mac(@24,@109,@4) */
+  casadi_copy(w004, 8, w005);
+  casadi_mtimes(w024, casadi_s7, (&w109), casadi_s16, w005, casadi_s5, w, 0);
+  /* #1201: @72 = @5[:4] */
+  for (rr=w072, cs=w005+0; cs!=w005+4; cs+=1) *rr++ = *cs;
+  /* #1202: @60 = (-@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) *rr++ = (- *cs++ );
+  /* #1203: @60 = (@6?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #1204: @72 = (@11?@72:0) */
+  for (i=0, rr=w072, cs=w072; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #1205: @60 = (@60+@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++) += (*cs++);
+  /* #1206: @109 = @60[0] */
+  for (rr=(&w109), cs=w060+0; cs!=w060+1; cs+=1) *rr++ = *cs;
+  /* #1207: @102 = @60[1] */
+  for (rr=(&w102), cs=w060+1; cs!=w060+2; cs+=1) *rr++ = *cs;
+  /* #1208: @111 = (-@102) */
+  w111 = (- w102 );
+  /* #1209: @119 = @60[2] */
+  for (rr=(&w119), cs=w060+2; cs!=w060+3; cs+=1) *rr++ = *cs;
+  /* #1210: @157 = (-@119) */
+  w157 = (- w119 );
+  /* #1211: @106 = @60[3] */
+  for (rr=(&w106), cs=w060+3; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #1212: @97 = (-@106) */
+  w097 = (- w106 );
+  /* #1213: @72 = vertcat(@109, @111, @157, @97) */
+  rr=w072;
+  *rr++ = w109;
+  *rr++ = w111;
+  *rr++ = w157;
+  *rr++ = w097;
+  /* #1214: @73 = @72' */
+  casadi_copy(w072, 4, w073);
+  /* #1215: @121 = mac(@66,@73,@16) */
+  casadi_copy(w016, 16, w121);
+  for (i=0, rr=w121; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w066+j, ct=w073+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #1216: @133 = @60[1:4] */
+  for (rr=w133, cs=w060+1; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #1217: @111 = dot(@3, @133) */
+  w111 = casadi_dot(3, w003, w133);
+  /* #1218: @111 = (@111/@12) */
+  w111 /= w012;
+  /* #1219: @157 = (@96*@111) */
+  w157  = (w096*w111);
+  /* #1220: @97 = (@95*@109) */
+  w097  = (w095*w109);
+  /* #1221: @157 = (@157-@97) */
+  w157 -= w097;
+  /* #1222: @157 = (2.*@157) */
+  w157 = (2.* w157 );
+  /* #1223: @157 = (@2*@157) */
+  w157  = (w002*w157);
+  /* #1224: @97 = (@8*@157) */
+  w097  = (w008*w157);
+  /* #1225: @139 = (@7*@102) */
+  w139  = (w007*w102);
+  /* #1226: @97 = (@97+@139) */
+  w097 += w139;
+  /* #1227: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #1228: @139 = (@25*@111) */
+  w139  = (w025*w111);
+  /* #1229: @97 = (@97-@139) */
+  w097 -= w139;
+  /* #1230: @139 = (@26*@157) */
+  w139  = (w026*w157);
+  /* #1231: @151 = (@7*@119) */
+  w151  = (w007*w119);
+  /* #1232: @139 = (@139+@151) */
+  w139 += w151;
+  /* #1233: @139 = (@139/@12) */
+  w139 /= w012;
+  /* #1234: @151 = (@27*@111) */
+  w151  = (w027*w111);
+  /* #1235: @139 = (@139-@151) */
+  w139 -= w151;
+  /* #1236: @151 = (@28*@157) */
+  w151  = (w028*w157);
+  /* #1237: @153 = (@7*@106) */
+  w153  = (w007*w106);
+  /* #1238: @151 = (@151+@153) */
+  w151 += w153;
+  /* #1239: @151 = (@151/@12) */
+  w151 /= w012;
+  /* #1240: @153 = (@29*@111) */
+  w153  = (w029*w111);
+  /* #1241: @151 = (@151-@153) */
+  w151 -= w153;
+  /* #1242: @60 = mac(@17,@72,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w072+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #1243: @153 = @5[4] */
+  for (rr=(&w153), cs=w005+4; cs!=w005+5; cs+=1) *rr++ = *cs;
+  /* #1244: @115 = @5[5] */
+  for (rr=(&w115), cs=w005+5; cs!=w005+6; cs+=1) *rr++ = *cs;
+  /* #1245: @105 = (-@115) */
+  w105 = (- w115 );
+  /* #1246: @156 = @5[6] */
+  for (rr=(&w156), cs=w005+6; cs!=w005+7; cs+=1) *rr++ = *cs;
+  /* #1247: @144 = (-@156) */
+  w144 = (- w156 );
+  /* #1248: @150 = @5[7] */
+  for (rr=(&w150), cs=w005+7; cs!=w005+8; cs+=1) *rr++ = *cs;
+  /* #1249: @159 = (-@150) */
+  w159 = (- w150 );
+  /* #1250: @72 = horzcat(@153, @105, @144, @159) */
+  rr=w072;
+  *rr++ = w153;
+  *rr++ = w105;
+  *rr++ = w144;
+  *rr++ = w159;
+  /* #1251: @72 = @72' */
+  /* #1252: @73 = horzcat(@115, @153, @159, @156) */
+  rr=w073;
+  *rr++ = w115;
+  *rr++ = w153;
+  *rr++ = w159;
+  *rr++ = w156;
+  /* #1253: @73 = @73' */
+  /* #1254: @74 = horzcat(@156, @150, @153, @105) */
+  rr=w074;
+  *rr++ = w156;
+  *rr++ = w150;
+  *rr++ = w153;
+  *rr++ = w105;
+  /* #1255: @74 = @74' */
+  /* #1256: @120 = horzcat(@150, @144, @115, @153) */
+  rr=w120;
+  *rr++ = w150;
+  *rr++ = w144;
+  *rr++ = w115;
+  *rr++ = w153;
+  /* #1257: @120 = @120' */
+  /* #1258: @71 = horzcat(@72, @73, @74, @120) */
+  rr=w071;
+  for (i=0, cs=w072; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w073; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w074; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w120; i<4; ++i) *rr++ = *cs++;
+  /* #1259: @70 = @71' */
+  for (i=0, rr=w070, cs=w071; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #1260: @72 = mac(@70,@10,@13) */
+  casadi_copy(w013, 4, w072);
+  for (i=0, rr=w072; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w070+j, ct=w010+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #1261: @60 = (@60+@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++) += (*cs++);
+  /* #1262: @60 = (2.*@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #1263: @150 = @60[1] */
+  for (rr=(&w150), cs=w060+1; cs!=w060+2; cs+=1) *rr++ = *cs;
+  /* #1264: @144 = @60[2] */
+  for (rr=(&w144), cs=w060+2; cs!=w060+3; cs+=1) *rr++ = *cs;
+  /* #1265: @115 = @60[3] */
+  for (rr=(&w115), cs=w060+3; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #1266: @135 = vertcat(@150, @144, @115) */
+  rr=w135;
+  *rr++ = w150;
+  *rr++ = w144;
+  *rr++ = w115;
+  /* #1267: @81 = mac(@37,@135,@35) */
+  casadi_copy(w035, 3, w081);
+  for (i=0, rr=w081; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w135+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1268: @150 = (-@151) */
+  w150 = (- w151 );
+  /* #1269: @123 = horzcat(@113, @150, @139) */
+  rr=w123;
+  *rr++ = w150;
+  *rr++ = w139;
+  /* #1270: @123 = @123' */
+  /* #1271: @150 = (-@97) */
+  w150 = (- w097 );
+  /* #1272: @124 = horzcat(@151, @113, @150) */
+  rr=w124;
+  *rr++ = w151;
+  *rr++ = w150;
+  /* #1273: @124 = @124' */
+  /* #1274: @150 = (-@139) */
+  w150 = (- w139 );
+  /* #1275: @125 = horzcat(@150, @97, @113) */
+  rr=w125;
+  *rr++ = w150;
+  *rr++ = w097;
+  /* #1276: @125 = @125' */
+  /* #1277: @65 = horzcat(@123, @124, @125) */
+  rr=w065;
+  for (i=0, cs=w123; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w124; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w125; i<2; ++i) *rr++ = *cs++;
+  /* #1278: @62 = @65' */
+  casadi_trans(w065,casadi_s8, w062, casadi_s8, iw);
+  /* #1279: @65 = (@2*@62) */
+  for (i=0, rr=w065, cs=w062; i<6; ++i) (*rr++)  = (w002*(*cs++));
+  /* #1280: @65 = (-@65) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) *rr++ = (- *cs++ );
+  /* #1281: @65 = (@31?@65:0) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #1282: @126 = dense(@65) */
+  casadi_densify(w065, casadi_s8, w126, 0);
+  /* #1283: @127 = vertcat(@97, @139, @151) */
+  rr=w127;
+  *rr++ = w097;
+  *rr++ = w139;
+  *rr++ = w151;
+  /* #1284: @150 = dot(@36, @127) */
+  w150 = casadi_dot(3, w036, w127);
+  /* #1285: @150 = (@150/@30) */
+  w150 /= w030;
+  /* #1286: @144 = (@2*@150) */
+  w144  = (w002*w150);
+  /* #1287: @115 = (@44*@144) */
+  w115  = (w044*w144);
+  /* #1288: @153 = (@47*@144) */
+  w153  = (w047*w144);
+  /* #1289: @156 = (@43*@153) */
+  w156  = (w043*w153);
+  /* #1290: @156 = (@115-@156) */
+  w156  = (w115-w156);
+  /* #1291: @156 = (@156/@48) */
+  w156 /= w048;
+  /* #1292: @105 = (@45*@115) */
+  w105  = (w045*w115);
+  /* #1293: @156 = (@156-@105) */
+  w156 -= w105;
+  /* #1294: @128 = @156[0, 0, 0] */
+  for (cii=casadi_s0, rr=w128, cs=(&w156); cii!=casadi_s0+3; ++cii) *rr++ = cs[*cii];
+  /* #1295: @131 = dense(@128) */
+  casadi_densify(w128, casadi_s1, w131, 0);
+  /* #1296: @129 = (@42*@144) */
+  for (i=0, rr=w129, cr=w042; i<9; ++i) (*rr++)  = ((*cr++)*w144);
+  /* #1297: @62 = (@62/@46) */
+  for (i=0, rr=w062; i<6; ++i) (*rr++) /= w046;
+  /* #1298: @130 = dense(@62) */
+  casadi_densify(w062, casadi_s8, w130, 0);
+  /* #1299: @152 = (@77*@150) */
+  for (i=0, rr=w152, cr=w077; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1300: @130 = (@130-@152) */
+  for (i=0, rr=w130, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1301: @152 = (@43*@130) */
+  for (i=0, rr=w152, cs=w130; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #1302: @129 = (@129+@152) */
+  for (i=0, rr=w129, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #1303: @131 = (@131-@129) */
+  for (i=0, rr=w131, cs=w129; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1304: @128 = (@127/@46) */
+  for (i=0, rr=w128, cr=w127; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1305: @88 = (@83*@150) */
+  for (i=0, rr=w088, cr=w083; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1306: @128 = (@128-@88) */
+  for (i=0, rr=w128, cs=w088; i<3; ++i) (*rr++) -= (*cs++);
+  /* #1307: @88 = @128' */
+  casadi_copy(w128, 3, w088);
+  /* #1308: @129 = mac(@38,@88,@49) */
+  casadi_copy(w049, 9, w129);
+  for (i=0, rr=w129; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w038+j, ct=w088+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #1309: @152 = mac(@128,@39,@49) */
+  casadi_copy(w049, 9, w152);
+  for (i=0, rr=w152; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w128+j, ct=w039+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #1310: @129 = (@129+@152) */
+  for (i=0, rr=w129, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #1311: @152 = (@50*@129) */
+  for (i=0, rr=w152, cs=w129; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #1312: @132 = (@51*@156) */
+  for (i=0, rr=w132, cr=w051; i<9; ++i) (*rr++)  = ((*cr++)*w156);
+  /* #1313: @152 = (@152-@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1314: @131 = (@131+@152) */
+  for (i=0, rr=w131, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #1315: @131 = (@32?@131:0) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1316: @126 = (@126+@131) */
+  for (i=0, rr=w126, cs=w131; i<9; ++i) (*rr++) += (*cs++);
+  /* #1317: @154 = mac(@126,@40,@35) */
+  casadi_copy(w035, 3, w154);
+  for (i=0, rr=w154; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w126+j, ct=w040+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1318: @81 = (@81+@154) */
+  for (i=0, rr=w081, cs=w154; i<3; ++i) (*rr++) += (*cs++);
+  /* #1319: @62 = vertcat(@97, @139, @151, @81) */
+  rr=w062;
+  *rr++ = w097;
+  *rr++ = w139;
+  *rr++ = w151;
+  for (i=0, cs=w081; i<3; ++i) *rr++ = *cs++;
+  /* #1320: @62 = @62' */
+  /* #1321: @65 = mac(@62,@64,@1) */
+  casadi_copy(w001, 6, w065);
+  for (i=0, rr=w065; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w062+j, ct=wr064+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #1322: @65 = @65' */
+  /* #1323: @63 = mac(@62,@68,@1) */
+  casadi_copy(w001, 6, w063);
+  for (i=0, rr=w063; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w062+j, ct=w068+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #1324: @63 = @63' */
+  /* #1325: @65 = (@65+@63) */
+  for (i=0, rr=w065, cs=w063; i<6; ++i) (*rr++) += (*cs++);
+  /* #1326: {@105, @159, @147, @81} = vertsplit(@65) */
+  w105 = w065[0];
+  w159 = w065[1];
+  w147 = w065[2];
+  casadi_copy(w065+3, 3, w081);
+  /* #1327: @154 = mac(@41,@81,@35) */
+  casadi_copy(w035, 3, w154);
+  for (i=0, rr=w154; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w081+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1328: @131 = @126' */
+  for (i=0, rr=w131, cs=w126; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #1329: @137 = mac(@131,@61,@35) */
+  casadi_copy(w035, 3, w137);
+  for (i=0, rr=w137; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w131+j, ct=w061+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1330: @154 = (@154+@137) */
+  for (i=0, rr=w154, cs=w137; i<3; ++i) (*rr++) += (*cs++);
+  /* #1331: {@155, @158, @114} = vertsplit(@154) */
+  w155 = w154[0];
+  w158 = w154[1];
+  w114 = w154[2];
+  /* #1332: @60 = @13; (@60[3] += @114) */
+  casadi_copy(w013, 4, w060);
+  for (rr=w060+3, cs=(&w114); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #1333: (@60[2] += @158) */
+  for (rr=w060+2, cs=(&w158); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #1334: (@60[1] += @155) */
+  for (rr=w060+1, cs=(&w155); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #1335: @60 = (2.*@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #1336: @70 = mac(@60,@15,@16) */
+  casadi_copy(w016, 16, w070);
+  for (i=0, rr=w070; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w060+j, ct=w015+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #1337: @121 = (@121+@70) */
+  for (i=0, rr=w121, cs=w070; i<16; ++i) (*rr++) += (*cs++);
+  /* #1338: @70 = @121' */
+  for (i=0, rr=w070, cs=w121; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #1339: {@72, @73, @74, @120} = horzsplit(@70) */
+  casadi_copy(w070, 4, w072);
+  casadi_copy(w070+4, 4, w073);
+  casadi_copy(w070+8, 4, w074);
+  casadi_copy(w070+12, 4, w120);
+  /* #1340: @120 = @120' */
+  /* #1341: {@155, @158, @114, @160} = horzsplit(@120) */
+  w155 = w120[0];
+  w158 = w120[1];
+  w114 = w120[2];
+  w160 = w120[3];
+  /* #1342: @5 = @4; (@5[4] += @160) */
+  casadi_copy(w004, 8, w005);
+  for (rr=w005+4, cs=(&w160); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #1343: (@5[5] += @114) */
+  for (rr=w005+5, cs=(&w114); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #1344: @158 = (-@158) */
+  w158 = (- w158 );
+  /* #1345: (@5[6] += @158) */
+  for (rr=w005+6, cs=(&w158); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #1346: (@5[7] += @155) */
+  for (rr=w005+7, cs=(&w155); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #1347: @74 = @74' */
+  /* #1348: {@155, @158, @114, @160} = horzsplit(@74) */
+  w155 = w074[0];
+  w158 = w074[1];
+  w114 = w074[2];
+  w160 = w074[3];
+  /* #1349: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #1350: (@5[5] += @160) */
+  for (rr=w005+5, cs=(&w160); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #1351: (@5[4] += @114) */
+  for (rr=w005+4, cs=(&w114); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #1352: (@5[7] += @158) */
+  for (rr=w005+7, cs=(&w158); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #1353: (@5[6] += @155) */
+  for (rr=w005+6, cs=(&w155); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #1354: @73 = @73' */
+  /* #1355: {@155, @158, @114, @160} = horzsplit(@73) */
+  w155 = w073[0];
+  w158 = w073[1];
+  w114 = w073[2];
+  w160 = w073[3];
+  /* #1356: (@5[6] += @160) */
+  for (rr=w005+6, cs=(&w160); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #1357: @114 = (-@114) */
+  w114 = (- w114 );
+  /* #1358: (@5[7] += @114) */
+  for (rr=w005+7, cs=(&w114); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #1359: (@5[4] += @158) */
+  for (rr=w005+4, cs=(&w158); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #1360: (@5[5] += @155) */
+  for (rr=w005+5, cs=(&w155); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #1361: @72 = @72' */
+  /* #1362: {@155, @158, @114, @160} = horzsplit(@72) */
+  w155 = w072[0];
+  w158 = w072[1];
+  w114 = w072[2];
+  w160 = w072[3];
+  /* #1363: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #1364: (@5[7] += @160) */
+  for (rr=w005+7, cs=(&w160); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #1365: @114 = (-@114) */
+  w114 = (- w114 );
+  /* #1366: (@5[6] += @114) */
+  for (rr=w005+6, cs=(&w114); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #1367: @158 = (-@158) */
+  w158 = (- w158 );
+  /* #1368: (@5[5] += @158) */
+  for (rr=w005+5, cs=(&w158); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #1369: (@5[4] += @155) */
+  for (rr=w005+4, cs=(&w155); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #1370: @72 = mac(@21,@60,@13) */
+  casadi_copy(w013, 4, w072);
+  for (i=0, rr=w072; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w021+j, ct=w060+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #1371: @60 = mac(@71,@66,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w071+j, ct=w066+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #1372: @72 = (@72+@60) */
+  for (i=0, rr=w072, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #1373: {@155, @158, @114, @160} = vertsplit(@72) */
+  w155 = w072[0];
+  w158 = w072[1];
+  w114 = w072[2];
+  w160 = w072[3];
+  /* #1374: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #1375: @72 = @13; (@72[3] += @160) */
+  casadi_copy(w013, 4, w072);
+  for (rr=w072+3, cs=(&w160); rr!=w072+4; rr+=1) *rr += *cs++;
+  /* #1376: @114 = (-@114) */
+  w114 = (- w114 );
+  /* #1377: (@72[2] += @114) */
+  for (rr=w072+2, cs=(&w114); rr!=w072+3; rr+=1) *rr += *cs++;
+  /* #1378: @158 = (-@158) */
+  w158 = (- w158 );
+  /* #1379: (@72[1] += @158) */
+  for (rr=w072+1, cs=(&w158); rr!=w072+2; rr+=1) *rr += *cs++;
+  /* #1380: (@72[0] += @155) */
+  for (rr=w072+0, cs=(&w155); rr!=w072+1; rr+=1) *rr += *cs++;
+  /* #1381: @155 = (@93*@157) */
+  w155  = (w093*w157);
+  /* #1382: @131 = (@52*@144) */
+  for (i=0, rr=w131, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w144);
+  /* #1383: @135 = @135' */
+  /* #1384: @126 = mac(@61,@135,@49) */
+  casadi_copy(w049, 9, w126);
+  for (i=0, rr=w126; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w061+j, ct=w135+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #1385: @152 = mac(@81,@69,@49) */
+  casadi_copy(w049, 9, w152);
+  for (i=0, rr=w152; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w081+j, ct=w069+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #1386: @126 = (@126+@152) */
+  for (i=0, rr=w126, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #1387: @152 = (@43*@126) */
+  for (i=0, rr=w152, cs=w126; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #1388: @131 = (@131+@152) */
+  for (i=0, rr=w131, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #1389: @152 = (@131/@46) */
+  for (i=0, rr=w152, cr=w131; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1390: @132 = (@76*@150) */
+  for (i=0, rr=w132, cr=w076; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1391: @152 = (@152-@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1392: @152 = (-@152) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1393: @152 = (@32?@152:0) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1394: @132 = (@2*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #1395: @132 = (-@132) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1396: @132 = (@31?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #1397: @152 = (@152+@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #1398: @132 = @152' */
+  for (i=0, rr=w132, cs=w152; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #1399: {@81, @135, @154} = horzsplit(@132) */
+  casadi_copy(w132, 3, w081);
+  casadi_copy(w132+3, 3, w135);
+  casadi_copy(w132+6, 3, w154);
+  /* #1400: @135 = @135' */
+  /* #1401: {@158, NULL, @114} = horzsplit(@135) */
+  w158 = w135[0];
+  w114 = w135[2];
+  /* #1402: @147 = (@147+@158) */
+  w147 += w158;
+  /* #1403: @81 = @81' */
+  /* #1404: {NULL, @158, @160} = horzsplit(@81) */
+  w158 = w081[1];
+  w160 = w081[2];
+  /* #1405: @147 = (@147-@158) */
+  w147 -= w158;
+  /* #1406: @81 = mac(@78,@128,@35) */
+  casadi_copy(w035, 3, w081);
+  for (i=0, rr=w081; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w078+j, ct=w128+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1407: @132 = (@50*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #1408: @152 = (@52*@156) */
+  for (i=0, rr=w152, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w156);
+  /* #1409: @132 = (@132-@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1410: @132 = (@32?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1411: @135 = mac(@132,@38,@35) */
+  casadi_copy(w035, 3, w135);
+  for (i=0, rr=w135; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w132+j, ct=w038+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1412: @81 = (@81+@135) */
+  for (i=0, rr=w081, cs=w135; i<3; ++i) (*rr++) += (*cs++);
+  /* #1413: @135 = mac(@39,@132,@80) */
+  casadi_copy(w080, 3, w135);
+  for (i=0, rr=w135; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w039+j, ct=w132+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #1414: @137 = mac(@88,@78,@80) */
+  casadi_copy(w080, 3, w137);
+  for (i=0, rr=w137; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w088+j, ct=w078+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #1415: @135 = (@135+@137) */
+  for (i=0, rr=w135, cs=w137; i<3; ++i) (*rr++) += (*cs++);
+  /* #1416: @135 = @135' */
+  /* #1417: @81 = (@81+@135) */
+  for (i=0, rr=w081, cs=w135; i<3; ++i) (*rr++) += (*cs++);
+  /* #1418: @135 = (@81/@46) */
+  for (i=0, rr=w135, cr=w081; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1419: @137 = (@82*@150) */
+  for (i=0, rr=w137, cr=w082; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1420: @135 = (@135-@137) */
+  for (i=0, rr=w135, cs=w137; i<3; ++i) (*rr++) -= (*cs++);
+  /* #1421: @158 = dot(@84, @81) */
+  w158 = casadi_dot(3, w084, w081);
+  /* #1422: @128 = (@128/@46) */
+  for (i=0, rr=w128; i<3; ++i) (*rr++) /= w046;
+  /* #1423: @81 = (@122*@150) */
+  for (i=0, rr=w081, cr=w122; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1424: @128 = (@128-@81) */
+  for (i=0, rr=w128, cs=w081; i<3; ++i) (*rr++) -= (*cs++);
+  /* #1425: @128 = (-@128) */
+  for (i=0, rr=w128, cs=w128; i<3; ++i) *rr++ = (- *cs++ );
+  /* #1426: @146 = dot(@128, @79) */
+  w146 = casadi_dot(3, w128, w079);
+  /* #1427: @158 = (@158+@146) */
+  w158 += w146;
+  /* #1428: @131 = (-@131) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1429: @131 = (@32?@131:0) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1430: @146 = dot(@85, @131) */
+  w146 = casadi_dot(9, w085, w131);
+  /* #1431: @131 = (@130/@46) */
+  for (i=0, rr=w131, cr=w130; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1432: @132 = (@134*@150) */
+  for (i=0, rr=w132, cr=w134; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1433: @131 = (@131-@132) */
+  for (i=0, rr=w131, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1434: @131 = (-@131) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1435: @118 = dot(@131, @75) */
+  w118 = casadi_dot(9, w131, w075);
+  /* #1436: @146 = (@146+@118) */
+  w146 += w118;
+  /* #1437: @158 = (@158+@146) */
+  w158 += w146;
+  /* #1438: @131 = (-@126) */
+  for (i=0, rr=w131, cs=w126; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1439: @131 = (@32?@131:0) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1440: @146 = dot(@42, @131) */
+  w146 = casadi_dot(9, w042, w131);
+  /* #1441: @118 = dot(@130, @86) */
+  w118 = casadi_dot(9, w130, w086);
+  /* #1442: @146 = (@146+@118) */
+  w146 += w118;
+  /* #1443: @156 = (@156/@48) */
+  w156 /= w048;
+  /* #1444: @118 = (@143*@115) */
+  w118  = (w143*w115);
+  /* #1445: @156 = (@156-@118) */
+  w156 -= w118;
+  /* #1446: @156 = (@59*@156) */
+  w156  = (w059*w156);
+  /* #1447: @126 = (@32?@126:0) */
+  for (i=0, rr=w126, cs=w126; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1448: @118 = dot(@51, @126) */
+  w118 = casadi_dot(9, w051, w126);
+  /* #1449: @161 = dot(@129, @87) */
+  w161 = casadi_dot(9, w129, w087);
+  /* #1450: @118 = (@118+@161) */
+  w118 += w161;
+  /* #1451: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #1452: @128 = project(@126) */
+  casadi_sparsify(w126, w128, casadi_s1, 0);
+  /* #1453: (@118[0, 0, 0] += @128) */
+  for (cii=casadi_s0, rr=(&w118), cs=w128; cii!=casadi_s0+3; ++cii, ++cs) rr[*cii] += *cs;
+  /* #1454: @161 = (@45*@118) */
+  w161  = (w045*w118);
+  /* #1455: @156 = (@156+@161) */
+  w156 += w161;
+  /* #1456: @156 = (@44*@156) */
+  w156  = (w044*w156);
+  /* #1457: @161 = (@89*@153) */
+  w161  = (w089*w153);
+  /* #1458: @156 = (@156-@161) */
+  w156 -= w161;
+  /* #1459: @146 = (@146-@156) */
+  w146 -= w156;
+  /* #1460: @118 = (@118/@48) */
+  w118 /= w048;
+  /* #1461: @156 = (@116*@115) */
+  w156  = (w116*w115);
+  /* #1462: @118 = (@118-@156) */
+  w118 -= w156;
+  /* #1463: @156 = (@44*@118) */
+  w156  = (w044*w118);
+  /* #1464: @153 = (@90*@153) */
+  w153  = (w090*w153);
+  /* #1465: @156 = (@156-@153) */
+  w156 -= w153;
+  /* #1466: @146 = (@146+@156) */
+  w146 += w156;
+  /* #1467: @115 = (@91*@115) */
+  w115  = (w091*w115);
+  /* #1468: @144 = (@90*@144) */
+  w144  = (w090*w144);
+  /* #1469: @118 = (@43*@118) */
+  w118  = (w043*w118);
+  /* #1470: @144 = (@144+@118) */
+  w144 += w118;
+  /* #1471: @144 = (@47*@144) */
+  w144  = (w047*w144);
+  /* #1472: @115 = (@115+@144) */
+  w115 += w144;
+  /* #1473: @146 = (@146-@115) */
+  w146 -= w115;
+  /* #1474: @146 = (@2*@146) */
+  w146  = (w002*w146);
+  /* #1475: @158 = (@158+@146) */
+  w158 += w146;
+  /* #1476: @158 = (@158/@30) */
+  w158 /= w030;
+  /* #1477: @150 = (@142*@150) */
+  w150  = (w142*w150);
+  /* #1478: @158 = (@158-@150) */
+  w158 -= w150;
+  /* #1479: @128 = (@36*@158) */
+  for (i=0, rr=w128, cr=w036; i<3; ++i) (*rr++)  = ((*cr++)*w158);
+  /* #1480: @127 = (@58*@127) */
+  for (i=0, rr=w127, cs=w127; i<3; ++i) (*rr++)  = (w058*(*cs++));
+  /* #1481: @128 = (@128+@127) */
+  for (i=0, rr=w128, cs=w127; i<3; ++i) (*rr++) += (*cs++);
+  /* #1482: @135 = (@135+@128) */
+  for (i=0, rr=w135, cs=w128; i<3; ++i) (*rr++) += (*cs++);
+  /* #1483: {@158, @150, @146} = vertsplit(@135) */
+  w158 = w135[0];
+  w150 = w135[1];
+  w146 = w135[2];
+  /* #1484: @147 = (@147+@146) */
+  w147 += w146;
+  /* #1485: @146 = (@147/@12) */
+  w146  = (w147/w012);
+  /* #1486: @115 = (@117*@111) */
+  w115  = (w117*w111);
+  /* #1487: @146 = (@146-@115) */
+  w146 -= w115;
+  /* #1488: @115 = (@7*@146) */
+  w115  = (w007*w146);
+  /* #1489: @155 = (@155+@115) */
+  w155 += w115;
+  /* #1490: (@72[3] += @155) */
+  for (rr=w072+3, cs=(&w155); rr!=w072+4; rr+=1) *rr += *cs++;
+  /* #1491: @155 = (@92*@157) */
+  w155  = (w092*w157);
+  /* #1492: @154 = @154' */
+  /* #1493: {@115, @144, NULL} = horzsplit(@154) */
+  w115 = w154[0];
+  w144 = w154[1];
+  /* #1494: @159 = (@159-@115) */
+  w159 -= w115;
+  /* #1495: @159 = (@159+@160) */
+  w159 += w160;
+  /* #1496: @159 = (@159+@150) */
+  w159 += w150;
+  /* #1497: @150 = (@159/@12) */
+  w150  = (w159/w012);
+  /* #1498: @160 = (@141*@111) */
+  w160  = (w141*w111);
+  /* #1499: @150 = (@150-@160) */
+  w150 -= w160;
+  /* #1500: @160 = (@7*@150) */
+  w160  = (w007*w150);
+  /* #1501: @155 = (@155+@160) */
+  w155 += w160;
+  /* #1502: (@72[2] += @155) */
+  for (rr=w072+2, cs=(&w155); rr!=w072+3; rr+=1) *rr += *cs++;
+  /* #1503: @157 = (@55*@157) */
+  w157  = (w055*w157);
+  /* #1504: @105 = (@105+@144) */
+  w105 += w144;
+  /* #1505: @105 = (@105-@114) */
+  w105 -= w114;
+  /* #1506: @105 = (@105+@158) */
+  w105 += w158;
+  /* #1507: @158 = (@105/@12) */
+  w158  = (w105/w012);
+  /* #1508: @114 = (@140*@111) */
+  w114  = (w140*w111);
+  /* #1509: @158 = (@158-@114) */
+  w158 -= w114;
+  /* #1510: @114 = (@7*@158) */
+  w114  = (w007*w158);
+  /* #1511: @157 = (@157+@114) */
+  w157 += w114;
+  /* #1512: (@72[1] += @157) */
+  for (rr=w072+1, cs=(&w157); rr!=w072+2; rr+=1) *rr += *cs++;
+  /* #1513: @157 = (@111/@53) */
+  w157  = (w111/w053);
+  /* #1514: @114 = (@138*@111) */
+  w114  = (w138*w111);
+  /* #1515: @144 = (@9*@109) */
+  w144  = (w009*w109);
+  /* #1516: @114 = (@114+@144) */
+  w114 += w144;
+  /* #1517: @144 = (@145*@114) */
+  w144  = (w145*w114);
+  /* #1518: @157 = (@157-@144) */
+  w157 -= w144;
+  /* #1519: @157 = (@56*@157) */
+  w157  = (w056*w157);
+  /* #1520: @106 = (@93*@106) */
+  w106  = (w093*w106);
+  /* #1521: @146 = (@28*@146) */
+  w146  = (w028*w146);
+  /* #1522: @106 = (@106+@146) */
+  w106 += w146;
+  /* #1523: @106 = (@2*@106) */
+  w106  = (w002*w106);
+  /* #1524: @119 = (@92*@119) */
+  w119  = (w092*w119);
+  /* #1525: @150 = (@26*@150) */
+  w150  = (w026*w150);
+  /* #1526: @119 = (@119+@150) */
+  w119 += w150;
+  /* #1527: @119 = (@2*@119) */
+  w119  = (w002*w119);
+  /* #1528: @106 = (@106+@119) */
+  w106 += w119;
+  /* #1529: @102 = (@55*@102) */
+  w102  = (w055*w102);
+  /* #1530: @158 = (@8*@158) */
+  w158  = (w008*w158);
+  /* #1531: @102 = (@102+@158) */
+  w102 += w158;
+  /* #1532: @102 = (@2*@102) */
+  w102  = (w002*w102);
+  /* #1533: @106 = (@106+@102) */
+  w106 += w102;
+  /* #1534: @106 = (2.*@106) */
+  w106 = (2.* w106 );
+  /* #1535: @102 = (@95*@106) */
+  w102  = (w095*w106);
+  /* #1536: @157 = (@157+@102) */
+  w157 += w102;
+  /* #1537: @157 = (-@157) */
+  w157 = (- w157 );
+  /* #1538: (@72[0] += @157) */
+  for (rr=w072+0, cs=(&w157); rr!=w072+1; rr+=1) *rr += *cs++;
+  /* #1539: @151 = (@151/@12) */
+  w151 /= w012;
+  /* #1540: @157 = (@103*@111) */
+  w157  = (w103*w111);
+  /* #1541: @151 = (@151-@157) */
+  w151 -= w157;
+  /* #1542: @151 = (@0*@151) */
+  w151  = (w000*w151);
+  /* #1543: @147 = (@29*@147) */
+  w147  = (w029*w147);
+  /* #1544: @151 = (@151+@147) */
+  w151 += w147;
+  /* #1545: @151 = (-@151) */
+  w151 = (- w151 );
+  /* #1546: @139 = (@139/@12) */
+  w139 /= w012;
+  /* #1547: @147 = (@136*@111) */
+  w147  = (w136*w111);
+  /* #1548: @139 = (@139-@147) */
+  w139 -= w147;
+  /* #1549: @139 = (@57*@139) */
+  w139  = (w057*w139);
+  /* #1550: @159 = (@27*@159) */
+  w159  = (w027*w159);
+  /* #1551: @139 = (@139+@159) */
+  w139 += w159;
+  /* #1552: @151 = (@151-@139) */
+  w151 -= w139;
+  /* #1553: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #1554: @139 = (@100*@111) */
+  w139  = (w100*w111);
+  /* #1555: @97 = (@97-@139) */
+  w097 -= w139;
+  /* #1556: @97 = (@54*@97) */
+  w097  = (w054*w097);
+  /* #1557: @105 = (@25*@105) */
+  w105  = (w025*w105);
+  /* #1558: @97 = (@97+@105) */
+  w097 += w105;
+  /* #1559: @151 = (@151-@97) */
+  w151 -= w097;
+  /* #1560: @109 = (@109/@53) */
+  w109 /= w053;
+  /* #1561: @114 = (@101*@114) */
+  w114  = (w101*w114);
+  /* #1562: @109 = (@109-@114) */
+  w109 -= w114;
+  /* #1563: @109 = (@56*@109) */
+  w109  = (w056*w109);
+  /* #1564: @106 = (@96*@106) */
+  w106  = (w096*w106);
+  /* #1565: @109 = (@109+@106) */
+  w109 += w106;
+  /* #1566: @151 = (@151+@109) */
+  w151 += w109;
+  /* #1567: @151 = (@151/@12) */
+  w151 /= w012;
+  /* #1568: @111 = (@110*@111) */
+  w111  = (w110*w111);
+  /* #1569: @151 = (@151-@111) */
+  w151 -= w111;
+  /* #1570: @154 = (@3*@151) */
+  for (i=0, rr=w154, cr=w003; i<3; ++i) (*rr++)  = ((*cr++)*w151);
+  /* #1571: @133 = (@94*@133) */
+  for (i=0, rr=w133, cs=w133; i<3; ++i) (*rr++)  = (w094*(*cs++));
+  /* #1572: @154 = (@154+@133) */
+  for (i=0, rr=w154, cs=w133; i<3; ++i) (*rr++) += (*cs++);
+  /* #1573: (@72[1:4] += @154) */
+  for (rr=w072+1, cs=w154; rr!=w072+4; rr+=1) *rr += *cs++;
+  /* #1574: @60 = (@11?@72:0) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #1575: @72 = (-@72) */
+  for (i=0, rr=w072, cs=w072; i<4; ++i) *rr++ = (- *cs++ );
+  /* #1576: @72 = (@6?@72:0) */
+  for (i=0, rr=w072, cs=w072; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #1577: @60 = (@60+@72) */
+  for (i=0, rr=w060, cs=w072; i<4; ++i) (*rr++) += (*cs++);
+  /* #1578: (@5[:4] += @60) */
+  for (rr=w005+0, cs=w060; rr!=w005+4; rr+=1) *rr += *cs++;
+  /* #1579: @34 = mac(@23,@5,@4) */
+  casadi_copy(w004, 8, w034);
+  for (i=0, rr=w034; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w023+j, ct=w005+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  /* #1580: @98 = @33; (@98[:8] += @34) */
+  casadi_copy(w033, 14, w098);
+  for (rr=w098+0, cs=w034; rr!=w098+8; rr+=1) *rr += *cs++;
+  /* #1581: {@151, @111, @109, @106, @114, @97, @105, @139, @159, @147, @157, @102, @158, @119} = vertsplit(@98) */
+  w151 = w098[0];
+  w111 = w098[1];
+  w109 = w098[2];
+  w106 = w098[3];
+  w114 = w098[4];
+  w097 = w098[5];
+  w105 = w098[6];
+  w139 = w098[7];
+  w159 = w098[8];
+  w147 = w098[9];
+  w157 = w098[10];
+  w102 = w098[11];
+  w158 = w098[12];
+  w119 = w098[13];
+  /* #1582: @148 = vertcat(@107, @108, @99, @104, @151, @111, @109, @106, @114, @97, @105, @139, @159, @147, @157, @102, @158, @119) */
+  rr=w148;
+  *rr++ = w107;
+  *rr++ = w108;
+  *rr++ = w099;
+  *rr++ = w104;
+  *rr++ = w151;
+  *rr++ = w111;
+  *rr++ = w109;
+  *rr++ = w106;
+  *rr++ = w114;
+  *rr++ = w097;
+  *rr++ = w105;
+  *rr++ = w139;
+  *rr++ = w159;
+  *rr++ = w147;
+  *rr++ = w157;
+  *rr++ = w102;
+  *rr++ = w158;
+  *rr++ = w119;
+  /* #1583: @149 = @148[:12] */
+  for (rr=w149, cs=w148+0; cs!=w148+12; cs+=1) *rr++ = *cs;
+  /* #1584: (@112[8, 9, 10, 11, 32, 33, 34, 35, 36, 37, 38, 39] = @149) */
+  for (cii=casadi_s17, rr=w112, cs=w149; cii!=casadi_s17+12; ++cii, ++cs) rr[*cii] = *cs;
+  /* #1585: (@112[2, 6, 10, 14, 18, 26, 34, 42, 50, 58, 66, 74] = @149) */
+  for (cii=casadi_s18, rr=w112, cs=w149; cii!=casadi_s18+12; ++cii, ++cs) rr[*cii] = *cs;
+  /* #1586: @123 = ones(18x1,2nz) */
+  casadi_fill(w123, 2, 1.);
+  /* #1587: {NULL, NULL, NULL, @107, NULL, NULL, NULL, @108, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@123) */
+  w107 = w123[0];
+  w108 = w123[1];
+  /* #1588: @99 = vertcat(@113, @113, @113, @107) */
+  rr=(&w099);
+  *rr++ = w107;
+  /* #1589: @99 = @99' */
+  /* #1590: @60 = mac(@99,@20,@14) */
+  casadi_copy(w014, 4, w060);
+  casadi_mtimes((&w099), casadi_s19, wr020, casadi_s3, w060, casadi_s2, w, 0);
+  /* #1591: @60 = @60' */
+  /* #1592: @14 = mac(@99,@67,@14) */
+  casadi_mtimes((&w099), casadi_s19, w067, casadi_s3, w014, casadi_s2, w, 0);
+  /* #1593: @14 = @14' */
+  /* #1594: @60 = (@60+@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #1595: {@99, @107, @104, @151} = vertsplit(@60) */
+  w099 = w060[0];
+  w107 = w060[1];
+  w104 = w060[2];
+  w151 = w060[3];
+  /* #1596: @108 = sparsity_cast(@108) */
+  /* #1597: @34 = mac(@24,@108,@4) */
+  casadi_copy(w004, 8, w034);
+  casadi_mtimes(w024, casadi_s7, (&w108), casadi_s20, w034, casadi_s5, w, 0);
+  /* #1598: @60 = @34[:4] */
+  for (rr=w060, cs=w034+0; cs!=w034+4; cs+=1) *rr++ = *cs;
+  /* #1599: @14 = (-@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) *rr++ = (- *cs++ );
+  /* #1600: @14 = (@6?@14:0) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #1601: @60 = (@11?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #1602: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #1603: @108 = @14[0] */
+  for (rr=(&w108), cs=w014+0; cs!=w014+1; cs+=1) *rr++ = *cs;
+  /* #1604: @111 = @14[1] */
+  for (rr=(&w111), cs=w014+1; cs!=w014+2; cs+=1) *rr++ = *cs;
+  /* #1605: @109 = (-@111) */
+  w109 = (- w111 );
+  /* #1606: @106 = @14[2] */
+  for (rr=(&w106), cs=w014+2; cs!=w014+3; cs+=1) *rr++ = *cs;
+  /* #1607: @114 = (-@106) */
+  w114 = (- w106 );
+  /* #1608: @97 = @14[3] */
+  for (rr=(&w097), cs=w014+3; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #1609: @105 = (-@97) */
+  w105 = (- w097 );
+  /* #1610: @60 = vertcat(@108, @109, @114, @105) */
+  rr=w060;
+  *rr++ = w108;
+  *rr++ = w109;
+  *rr++ = w114;
+  *rr++ = w105;
+  /* #1611: @72 = @60' */
+  casadi_copy(w060, 4, w072);
+  /* #1612: @67 = mac(@66,@72,@16) */
+  casadi_copy(w016, 16, w067);
+  for (i=0, rr=w067; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w066+j, ct=w072+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #1613: @154 = @14[1:4] */
+  for (rr=w154, cs=w014+1; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #1614: @109 = dot(@3, @154) */
+  w109 = casadi_dot(3, w003, w154);
+  /* #1615: @109 = (@109/@12) */
+  w109 /= w012;
+  /* #1616: @114 = (@96*@109) */
+  w114  = (w096*w109);
+  /* #1617: @105 = (@95*@108) */
+  w105  = (w095*w108);
+  /* #1618: @114 = (@114-@105) */
+  w114 -= w105;
+  /* #1619: @114 = (2.*@114) */
+  w114 = (2.* w114 );
+  /* #1620: @114 = (@2*@114) */
+  w114  = (w002*w114);
+  /* #1621: @105 = (@8*@114) */
+  w105  = (w008*w114);
+  /* #1622: @139 = (@7*@111) */
+  w139  = (w007*w111);
+  /* #1623: @105 = (@105+@139) */
+  w105 += w139;
+  /* #1624: @105 = (@105/@12) */
+  w105 /= w012;
+  /* #1625: @139 = (@25*@109) */
+  w139  = (w025*w109);
+  /* #1626: @105 = (@105-@139) */
+  w105 -= w139;
+  /* #1627: @139 = (@26*@114) */
+  w139  = (w026*w114);
+  /* #1628: @159 = (@7*@106) */
+  w159  = (w007*w106);
+  /* #1629: @139 = (@139+@159) */
+  w139 += w159;
+  /* #1630: @139 = (@139/@12) */
+  w139 /= w012;
+  /* #1631: @159 = (@27*@109) */
+  w159  = (w027*w109);
+  /* #1632: @139 = (@139-@159) */
+  w139 -= w159;
+  /* #1633: @159 = (@28*@114) */
+  w159  = (w028*w114);
+  /* #1634: @147 = (@7*@97) */
+  w147  = (w007*w097);
+  /* #1635: @159 = (@159+@147) */
+  w159 += w147;
+  /* #1636: @159 = (@159/@12) */
+  w159 /= w012;
+  /* #1637: @147 = (@29*@109) */
+  w147  = (w029*w109);
+  /* #1638: @159 = (@159-@147) */
+  w159 -= w147;
+  /* #1639: @14 = mac(@17,@60,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w060+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #1640: @147 = @34[4] */
+  for (rr=(&w147), cs=w034+4; cs!=w034+5; cs+=1) *rr++ = *cs;
+  /* #1641: @157 = @34[5] */
+  for (rr=(&w157), cs=w034+5; cs!=w034+6; cs+=1) *rr++ = *cs;
+  /* #1642: @102 = (-@157) */
+  w102 = (- w157 );
+  /* #1643: @158 = @34[6] */
+  for (rr=(&w158), cs=w034+6; cs!=w034+7; cs+=1) *rr++ = *cs;
+  /* #1644: @119 = (-@158) */
+  w119 = (- w158 );
+  /* #1645: @150 = @34[7] */
+  for (rr=(&w150), cs=w034+7; cs!=w034+8; cs+=1) *rr++ = *cs;
+  /* #1646: @146 = (-@150) */
+  w146 = (- w150 );
+  /* #1647: @60 = horzcat(@147, @102, @119, @146) */
+  rr=w060;
+  *rr++ = w147;
+  *rr++ = w102;
+  *rr++ = w119;
+  *rr++ = w146;
+  /* #1648: @60 = @60' */
+  /* #1649: @72 = horzcat(@157, @147, @146, @158) */
+  rr=w072;
+  *rr++ = w157;
+  *rr++ = w147;
+  *rr++ = w146;
+  *rr++ = w158;
+  /* #1650: @72 = @72' */
+  /* #1651: @73 = horzcat(@158, @150, @147, @102) */
+  rr=w073;
+  *rr++ = w158;
+  *rr++ = w150;
+  *rr++ = w147;
+  *rr++ = w102;
+  /* #1652: @73 = @73' */
+  /* #1653: @74 = horzcat(@150, @119, @157, @147) */
+  rr=w074;
+  *rr++ = w150;
+  *rr++ = w119;
+  *rr++ = w157;
+  *rr++ = w147;
+  /* #1654: @74 = @74' */
+  /* #1655: @20 = horzcat(@60, @72, @73, @74) */
+  rr=w020;
+  for (i=0, cs=w060; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w072; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w073; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w074; i<4; ++i) *rr++ = *cs++;
+  /* #1656: @71 = @20' */
+  for (i=0, rr=w071, cs=w020; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #1657: @60 = mac(@71,@10,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w071+j, ct=w010+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #1658: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #1659: @14 = (2.*@14) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #1660: @150 = @14[1] */
+  for (rr=(&w150), cs=w014+1; cs!=w014+2; cs+=1) *rr++ = *cs;
+  /* #1661: @119 = @14[2] */
+  for (rr=(&w119), cs=w014+2; cs!=w014+3; cs+=1) *rr++ = *cs;
+  /* #1662: @157 = @14[3] */
+  for (rr=(&w157), cs=w014+3; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #1663: @133 = vertcat(@150, @119, @157) */
+  rr=w133;
+  *rr++ = w150;
+  *rr++ = w119;
+  *rr++ = w157;
+  /* #1664: @135 = mac(@37,@133,@35) */
+  casadi_copy(w035, 3, w135);
+  for (i=0, rr=w135; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w133+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1665: @150 = (-@159) */
+  w150 = (- w159 );
+  /* #1666: @123 = horzcat(@113, @150, @139) */
+  rr=w123;
+  *rr++ = w150;
+  *rr++ = w139;
+  /* #1667: @123 = @123' */
+  /* #1668: @150 = (-@105) */
+  w150 = (- w105 );
+  /* #1669: @124 = horzcat(@159, @113, @150) */
+  rr=w124;
+  *rr++ = w159;
+  *rr++ = w150;
+  /* #1670: @124 = @124' */
+  /* #1671: @150 = (-@139) */
+  w150 = (- w139 );
+  /* #1672: @125 = horzcat(@150, @105, @113) */
+  rr=w125;
+  *rr++ = w150;
+  *rr++ = w105;
+  /* #1673: @125 = @125' */
+  /* #1674: @65 = horzcat(@123, @124, @125) */
+  rr=w065;
+  for (i=0, cs=w123; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w124; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w125; i<2; ++i) *rr++ = *cs++;
+  /* #1675: @63 = @65' */
+  casadi_trans(w065,casadi_s8, w063, casadi_s8, iw);
+  /* #1676: @65 = (@2*@63) */
+  for (i=0, rr=w065, cs=w063; i<6; ++i) (*rr++)  = (w002*(*cs++));
+  /* #1677: @65 = (-@65) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) *rr++ = (- *cs++ );
+  /* #1678: @65 = (@31?@65:0) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #1679: @126 = dense(@65) */
+  casadi_densify(w065, casadi_s8, w126, 0);
+  /* #1680: @128 = vertcat(@105, @139, @159) */
+  rr=w128;
+  *rr++ = w105;
+  *rr++ = w139;
+  *rr++ = w159;
+  /* #1681: @150 = dot(@36, @128) */
+  w150 = casadi_dot(3, w036, w128);
+  /* #1682: @150 = (@150/@30) */
+  w150 /= w030;
+  /* #1683: @119 = (@2*@150) */
+  w119  = (w002*w150);
+  /* #1684: @157 = (@44*@119) */
+  w157  = (w044*w119);
+  /* #1685: @147 = (@47*@119) */
+  w147  = (w047*w119);
+  /* #1686: @158 = (@43*@147) */
+  w158  = (w043*w147);
+  /* #1687: @158 = (@157-@158) */
+  w158  = (w157-w158);
+  /* #1688: @158 = (@158/@48) */
+  w158 /= w048;
+  /* #1689: @102 = (@45*@157) */
+  w102  = (w045*w157);
+  /* #1690: @158 = (@158-@102) */
+  w158 -= w102;
+  /* #1691: @127 = @158[0, 0, 0] */
+  for (cii=casadi_s0, rr=w127, cs=(&w158); cii!=casadi_s0+3; ++cii) *rr++ = cs[*cii];
+  /* #1692: @129 = dense(@127) */
+  casadi_densify(w127, casadi_s1, w129, 0);
+  /* #1693: @130 = (@42*@119) */
+  for (i=0, rr=w130, cr=w042; i<9; ++i) (*rr++)  = ((*cr++)*w119);
+  /* #1694: @63 = (@63/@46) */
+  for (i=0, rr=w063; i<6; ++i) (*rr++) /= w046;
+  /* #1695: @131 = dense(@63) */
+  casadi_densify(w063, casadi_s8, w131, 0);
+  /* #1696: @132 = (@77*@150) */
+  for (i=0, rr=w132, cr=w077; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1697: @131 = (@131-@132) */
+  for (i=0, rr=w131, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1698: @132 = (@43*@131) */
+  for (i=0, rr=w132, cs=w131; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #1699: @130 = (@130+@132) */
+  for (i=0, rr=w130, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #1700: @129 = (@129-@130) */
+  for (i=0, rr=w129, cs=w130; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1701: @127 = (@128/@46) */
+  for (i=0, rr=w127, cr=w128; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1702: @81 = (@83*@150) */
+  for (i=0, rr=w081, cr=w083; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1703: @127 = (@127-@81) */
+  for (i=0, rr=w127, cs=w081; i<3; ++i) (*rr++) -= (*cs++);
+  /* #1704: @81 = @127' */
+  casadi_copy(w127, 3, w081);
+  /* #1705: @130 = mac(@38,@81,@49) */
+  casadi_copy(w049, 9, w130);
+  for (i=0, rr=w130; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w038+j, ct=w081+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #1706: @132 = mac(@127,@39,@49) */
+  casadi_copy(w049, 9, w132);
+  for (i=0, rr=w132; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w127+j, ct=w039+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #1707: @130 = (@130+@132) */
+  for (i=0, rr=w130, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #1708: @132 = (@50*@130) */
+  for (i=0, rr=w132, cs=w130; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #1709: @152 = (@51*@158) */
+  for (i=0, rr=w152, cr=w051; i<9; ++i) (*rr++)  = ((*cr++)*w158);
+  /* #1710: @132 = (@132-@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1711: @129 = (@129+@132) */
+  for (i=0, rr=w129, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #1712: @129 = (@32?@129:0) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1713: @126 = (@126+@129) */
+  for (i=0, rr=w126, cs=w129; i<9; ++i) (*rr++) += (*cs++);
+  /* #1714: @137 = mac(@126,@40,@35) */
+  casadi_copy(w035, 3, w137);
+  for (i=0, rr=w137; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w126+j, ct=w040+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1715: @135 = (@135+@137) */
+  for (i=0, rr=w135, cs=w137; i<3; ++i) (*rr++) += (*cs++);
+  /* #1716: @63 = vertcat(@105, @139, @159, @135) */
+  rr=w063;
+  *rr++ = w105;
+  *rr++ = w139;
+  *rr++ = w159;
+  for (i=0, cs=w135; i<3; ++i) *rr++ = *cs++;
+  /* #1717: @63 = @63' */
+  /* #1718: @65 = mac(@63,@64,@1) */
+  casadi_copy(w001, 6, w065);
+  for (i=0, rr=w065; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=wr064+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #1719: @65 = @65' */
+  /* #1720: @62 = mac(@63,@68,@1) */
+  casadi_copy(w001, 6, w062);
+  for (i=0, rr=w062; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=w068+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #1721: @62 = @62' */
+  /* #1722: @65 = (@65+@62) */
+  for (i=0, rr=w065, cs=w062; i<6; ++i) (*rr++) += (*cs++);
+  /* #1723: {@102, @146, @144, @135} = vertsplit(@65) */
+  w102 = w065[0];
+  w146 = w065[1];
+  w144 = w065[2];
+  casadi_copy(w065+3, 3, w135);
+  /* #1724: @137 = mac(@41,@135,@35) */
+  casadi_copy(w035, 3, w137);
+  for (i=0, rr=w137; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w135+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1725: @129 = @126' */
+  for (i=0, rr=w129, cs=w126; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #1726: @88 = mac(@129,@61,@35) */
+  casadi_copy(w035, 3, w088);
+  for (i=0, rr=w088; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w129+j, ct=w061+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1727: @137 = (@137+@88) */
+  for (i=0, rr=w137, cs=w088; i<3; ++i) (*rr++) += (*cs++);
+  /* #1728: {@155, @160, @115} = vertsplit(@137) */
+  w155 = w137[0];
+  w160 = w137[1];
+  w115 = w137[2];
+  /* #1729: @14 = @13; (@14[3] += @115) */
+  casadi_copy(w013, 4, w014);
+  for (rr=w014+3, cs=(&w115); rr!=w014+4; rr+=1) *rr += *cs++;
+  /* #1730: (@14[2] += @160) */
+  for (rr=w014+2, cs=(&w160); rr!=w014+3; rr+=1) *rr += *cs++;
+  /* #1731: (@14[1] += @155) */
+  for (rr=w014+1, cs=(&w155); rr!=w014+2; rr+=1) *rr += *cs++;
+  /* #1732: @14 = (2.*@14) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #1733: @71 = mac(@14,@15,@16) */
+  casadi_copy(w016, 16, w071);
+  for (i=0, rr=w071; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w014+j, ct=w015+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #1734: @67 = (@67+@71) */
+  for (i=0, rr=w067, cs=w071; i<16; ++i) (*rr++) += (*cs++);
+  /* #1735: @71 = @67' */
+  for (i=0, rr=w071, cs=w067; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #1736: {@60, @72, @73, @74} = horzsplit(@71) */
+  casadi_copy(w071, 4, w060);
+  casadi_copy(w071+4, 4, w072);
+  casadi_copy(w071+8, 4, w073);
+  casadi_copy(w071+12, 4, w074);
+  /* #1737: @74 = @74' */
+  /* #1738: {@155, @160, @115, @118} = horzsplit(@74) */
+  w155 = w074[0];
+  w160 = w074[1];
+  w115 = w074[2];
+  w118 = w074[3];
+  /* #1739: @34 = @4; (@34[4] += @118) */
+  casadi_copy(w004, 8, w034);
+  for (rr=w034+4, cs=(&w118); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #1740: (@34[5] += @115) */
+  for (rr=w034+5, cs=(&w115); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #1741: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #1742: (@34[6] += @160) */
+  for (rr=w034+6, cs=(&w160); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #1743: (@34[7] += @155) */
+  for (rr=w034+7, cs=(&w155); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #1744: @73 = @73' */
+  /* #1745: {@155, @160, @115, @118} = horzsplit(@73) */
+  w155 = w073[0];
+  w160 = w073[1];
+  w115 = w073[2];
+  w118 = w073[3];
+  /* #1746: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #1747: (@34[5] += @118) */
+  for (rr=w034+5, cs=(&w118); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #1748: (@34[4] += @115) */
+  for (rr=w034+4, cs=(&w115); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #1749: (@34[7] += @160) */
+  for (rr=w034+7, cs=(&w160); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #1750: (@34[6] += @155) */
+  for (rr=w034+6, cs=(&w155); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #1751: @72 = @72' */
+  /* #1752: {@155, @160, @115, @118} = horzsplit(@72) */
+  w155 = w072[0];
+  w160 = w072[1];
+  w115 = w072[2];
+  w118 = w072[3];
+  /* #1753: (@34[6] += @118) */
+  for (rr=w034+6, cs=(&w118); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #1754: @115 = (-@115) */
+  w115 = (- w115 );
+  /* #1755: (@34[7] += @115) */
+  for (rr=w034+7, cs=(&w115); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #1756: (@34[4] += @160) */
+  for (rr=w034+4, cs=(&w160); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #1757: (@34[5] += @155) */
+  for (rr=w034+5, cs=(&w155); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #1758: @60 = @60' */
+  /* #1759: {@155, @160, @115, @118} = horzsplit(@60) */
+  w155 = w060[0];
+  w160 = w060[1];
+  w115 = w060[2];
+  w118 = w060[3];
+  /* #1760: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #1761: (@34[7] += @118) */
+  for (rr=w034+7, cs=(&w118); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #1762: @115 = (-@115) */
+  w115 = (- w115 );
+  /* #1763: (@34[6] += @115) */
+  for (rr=w034+6, cs=(&w115); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #1764: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #1765: (@34[5] += @160) */
+  for (rr=w034+5, cs=(&w160); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #1766: (@34[4] += @155) */
+  for (rr=w034+4, cs=(&w155); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #1767: @60 = mac(@21,@14,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w021+j, ct=w014+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #1768: @14 = mac(@20,@66,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w020+j, ct=w066+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #1769: @60 = (@60+@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #1770: {@155, @160, @115, @118} = vertsplit(@60) */
+  w155 = w060[0];
+  w160 = w060[1];
+  w115 = w060[2];
+  w118 = w060[3];
+  /* #1771: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #1772: @60 = @13; (@60[3] += @118) */
+  casadi_copy(w013, 4, w060);
+  for (rr=w060+3, cs=(&w118); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #1773: @115 = (-@115) */
+  w115 = (- w115 );
+  /* #1774: (@60[2] += @115) */
+  for (rr=w060+2, cs=(&w115); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #1775: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #1776: (@60[1] += @160) */
+  for (rr=w060+1, cs=(&w160); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #1777: (@60[0] += @155) */
+  for (rr=w060+0, cs=(&w155); rr!=w060+1; rr+=1) *rr += *cs++;
+  /* #1778: @155 = (@93*@114) */
+  w155  = (w093*w114);
+  /* #1779: @129 = (@52*@119) */
+  for (i=0, rr=w129, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w119);
+  /* #1780: @133 = @133' */
+  /* #1781: @126 = mac(@61,@133,@49) */
+  casadi_copy(w049, 9, w126);
+  for (i=0, rr=w126; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w061+j, ct=w133+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #1782: @132 = mac(@135,@69,@49) */
+  casadi_copy(w049, 9, w132);
+  for (i=0, rr=w132; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w135+j, ct=w069+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #1783: @126 = (@126+@132) */
+  for (i=0, rr=w126, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #1784: @132 = (@43*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #1785: @129 = (@129+@132) */
+  for (i=0, rr=w129, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #1786: @132 = (@129/@46) */
+  for (i=0, rr=w132, cr=w129; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1787: @152 = (@76*@150) */
+  for (i=0, rr=w152, cr=w076; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1788: @132 = (@132-@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1789: @132 = (-@132) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1790: @132 = (@32?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1791: @152 = (@2*@126) */
+  for (i=0, rr=w152, cs=w126; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #1792: @152 = (-@152) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1793: @152 = (@31?@152:0) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #1794: @132 = (@132+@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #1795: @152 = @132' */
+  for (i=0, rr=w152, cs=w132; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #1796: {@135, @133, @137} = horzsplit(@152) */
+  casadi_copy(w152, 3, w135);
+  casadi_copy(w152+3, 3, w133);
+  casadi_copy(w152+6, 3, w137);
+  /* #1797: @133 = @133' */
+  /* #1798: {@160, NULL, @115} = horzsplit(@133) */
+  w160 = w133[0];
+  w115 = w133[2];
+  /* #1799: @144 = (@144+@160) */
+  w144 += w160;
+  /* #1800: @135 = @135' */
+  /* #1801: {NULL, @160, @118} = horzsplit(@135) */
+  w160 = w135[1];
+  w118 = w135[2];
+  /* #1802: @144 = (@144-@160) */
+  w144 -= w160;
+  /* #1803: @135 = mac(@78,@127,@35) */
+  casadi_copy(w035, 3, w135);
+  for (i=0, rr=w135; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w078+j, ct=w127+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1804: @152 = (@50*@126) */
+  for (i=0, rr=w152, cs=w126; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #1805: @132 = (@52*@158) */
+  for (i=0, rr=w132, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w158);
+  /* #1806: @152 = (@152-@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1807: @152 = (@32?@152:0) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1808: @133 = mac(@152,@38,@35) */
+  casadi_copy(w035, 3, w133);
+  for (i=0, rr=w133; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w152+j, ct=w038+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #1809: @135 = (@135+@133) */
+  for (i=0, rr=w135, cs=w133; i<3; ++i) (*rr++) += (*cs++);
+  /* #1810: @133 = mac(@39,@152,@80) */
+  casadi_copy(w080, 3, w133);
+  for (i=0, rr=w133; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w039+j, ct=w152+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #1811: @88 = mac(@81,@78,@80) */
+  casadi_copy(w080, 3, w088);
+  for (i=0, rr=w088; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w081+j, ct=w078+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #1812: @133 = (@133+@88) */
+  for (i=0, rr=w133, cs=w088; i<3; ++i) (*rr++) += (*cs++);
+  /* #1813: @133 = @133' */
+  /* #1814: @135 = (@135+@133) */
+  for (i=0, rr=w135, cs=w133; i<3; ++i) (*rr++) += (*cs++);
+  /* #1815: @133 = (@135/@46) */
+  for (i=0, rr=w133, cr=w135; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1816: @88 = (@82*@150) */
+  for (i=0, rr=w088, cr=w082; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1817: @133 = (@133-@88) */
+  for (i=0, rr=w133, cs=w088; i<3; ++i) (*rr++) -= (*cs++);
+  /* #1818: @160 = dot(@84, @135) */
+  w160 = casadi_dot(3, w084, w135);
+  /* #1819: @127 = (@127/@46) */
+  for (i=0, rr=w127; i<3; ++i) (*rr++) /= w046;
+  /* #1820: @135 = (@122*@150) */
+  for (i=0, rr=w135, cr=w122; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1821: @127 = (@127-@135) */
+  for (i=0, rr=w127, cs=w135; i<3; ++i) (*rr++) -= (*cs++);
+  /* #1822: @127 = (-@127) */
+  for (i=0, rr=w127, cs=w127; i<3; ++i) *rr++ = (- *cs++ );
+  /* #1823: @156 = dot(@127, @79) */
+  w156 = casadi_dot(3, w127, w079);
+  /* #1824: @160 = (@160+@156) */
+  w160 += w156;
+  /* #1825: @129 = (-@129) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1826: @129 = (@32?@129:0) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1827: @156 = dot(@85, @129) */
+  w156 = casadi_dot(9, w085, w129);
+  /* #1828: @129 = (@131/@46) */
+  for (i=0, rr=w129, cr=w131; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #1829: @152 = (@134*@150) */
+  for (i=0, rr=w152, cr=w134; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #1830: @129 = (@129-@152) */
+  for (i=0, rr=w129, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #1831: @129 = (-@129) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1832: @153 = dot(@129, @75) */
+  w153 = casadi_dot(9, w129, w075);
+  /* #1833: @156 = (@156+@153) */
+  w156 += w153;
+  /* #1834: @160 = (@160+@156) */
+  w160 += w156;
+  /* #1835: @129 = (-@126) */
+  for (i=0, rr=w129, cs=w126; i<9; ++i) *rr++ = (- *cs++ );
+  /* #1836: @129 = (@32?@129:0) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1837: @156 = dot(@42, @129) */
+  w156 = casadi_dot(9, w042, w129);
+  /* #1838: @153 = dot(@131, @86) */
+  w153 = casadi_dot(9, w131, w086);
+  /* #1839: @156 = (@156+@153) */
+  w156 += w153;
+  /* #1840: @158 = (@158/@48) */
+  w158 /= w048;
+  /* #1841: @153 = (@143*@157) */
+  w153  = (w143*w157);
+  /* #1842: @158 = (@158-@153) */
+  w158 -= w153;
+  /* #1843: @158 = (@59*@158) */
+  w158  = (w059*w158);
+  /* #1844: @126 = (@32?@126:0) */
+  for (i=0, rr=w126, cs=w126; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #1845: @153 = dot(@51, @126) */
+  w153 = casadi_dot(9, w051, w126);
+  /* #1846: @161 = dot(@130, @87) */
+  w161 = casadi_dot(9, w130, w087);
+  /* #1847: @153 = (@153+@161) */
+  w153 += w161;
+  /* #1848: @153 = (-@153) */
+  w153 = (- w153 );
+  /* #1849: @127 = project(@126) */
+  casadi_sparsify(w126, w127, casadi_s1, 0);
+  /* #1850: (@153[0, 0, 0] += @127) */
+  for (cii=casadi_s0, rr=(&w153), cs=w127; cii!=casadi_s0+3; ++cii, ++cs) rr[*cii] += *cs;
+  /* #1851: @161 = (@45*@153) */
+  w161  = (w045*w153);
+  /* #1852: @158 = (@158+@161) */
+  w158 += w161;
+  /* #1853: @158 = (@44*@158) */
+  w158  = (w044*w158);
+  /* #1854: @161 = (@89*@147) */
+  w161  = (w089*w147);
+  /* #1855: @158 = (@158-@161) */
+  w158 -= w161;
+  /* #1856: @156 = (@156-@158) */
+  w156 -= w158;
+  /* #1857: @153 = (@153/@48) */
+  w153 /= w048;
+  /* #1858: @158 = (@116*@157) */
+  w158  = (w116*w157);
+  /* #1859: @153 = (@153-@158) */
+  w153 -= w158;
+  /* #1860: @158 = (@44*@153) */
+  w158  = (w044*w153);
+  /* #1861: @147 = (@90*@147) */
+  w147  = (w090*w147);
+  /* #1862: @158 = (@158-@147) */
+  w158 -= w147;
+  /* #1863: @156 = (@156+@158) */
+  w156 += w158;
+  /* #1864: @157 = (@91*@157) */
+  w157  = (w091*w157);
+  /* #1865: @119 = (@90*@119) */
+  w119  = (w090*w119);
+  /* #1866: @153 = (@43*@153) */
+  w153  = (w043*w153);
+  /* #1867: @119 = (@119+@153) */
+  w119 += w153;
+  /* #1868: @119 = (@47*@119) */
+  w119  = (w047*w119);
+  /* #1869: @157 = (@157+@119) */
+  w157 += w119;
+  /* #1870: @156 = (@156-@157) */
+  w156 -= w157;
+  /* #1871: @156 = (@2*@156) */
+  w156  = (w002*w156);
+  /* #1872: @160 = (@160+@156) */
+  w160 += w156;
+  /* #1873: @160 = (@160/@30) */
+  w160 /= w030;
+  /* #1874: @150 = (@142*@150) */
+  w150  = (w142*w150);
+  /* #1875: @160 = (@160-@150) */
+  w160 -= w150;
+  /* #1876: @127 = (@36*@160) */
+  for (i=0, rr=w127, cr=w036; i<3; ++i) (*rr++)  = ((*cr++)*w160);
+  /* #1877: @128 = (@58*@128) */
+  for (i=0, rr=w128, cs=w128; i<3; ++i) (*rr++)  = (w058*(*cs++));
+  /* #1878: @127 = (@127+@128) */
+  for (i=0, rr=w127, cs=w128; i<3; ++i) (*rr++) += (*cs++);
+  /* #1879: @133 = (@133+@127) */
+  for (i=0, rr=w133, cs=w127; i<3; ++i) (*rr++) += (*cs++);
+  /* #1880: {@160, @150, @156} = vertsplit(@133) */
+  w160 = w133[0];
+  w150 = w133[1];
+  w156 = w133[2];
+  /* #1881: @144 = (@144+@156) */
+  w144 += w156;
+  /* #1882: @156 = (@144/@12) */
+  w156  = (w144/w012);
+  /* #1883: @157 = (@117*@109) */
+  w157  = (w117*w109);
+  /* #1884: @156 = (@156-@157) */
+  w156 -= w157;
+  /* #1885: @157 = (@7*@156) */
+  w157  = (w007*w156);
+  /* #1886: @155 = (@155+@157) */
+  w155 += w157;
+  /* #1887: (@60[3] += @155) */
+  for (rr=w060+3, cs=(&w155); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #1888: @155 = (@92*@114) */
+  w155  = (w092*w114);
+  /* #1889: @137 = @137' */
+  /* #1890: {@157, @119, NULL} = horzsplit(@137) */
+  w157 = w137[0];
+  w119 = w137[1];
+  /* #1891: @146 = (@146-@157) */
+  w146 -= w157;
+  /* #1892: @146 = (@146+@118) */
+  w146 += w118;
+  /* #1893: @146 = (@146+@150) */
+  w146 += w150;
+  /* #1894: @150 = (@146/@12) */
+  w150  = (w146/w012);
+  /* #1895: @118 = (@141*@109) */
+  w118  = (w141*w109);
+  /* #1896: @150 = (@150-@118) */
+  w150 -= w118;
+  /* #1897: @118 = (@7*@150) */
+  w118  = (w007*w150);
+  /* #1898: @155 = (@155+@118) */
+  w155 += w118;
+  /* #1899: (@60[2] += @155) */
+  for (rr=w060+2, cs=(&w155); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #1900: @114 = (@55*@114) */
+  w114  = (w055*w114);
+  /* #1901: @102 = (@102+@119) */
+  w102 += w119;
+  /* #1902: @102 = (@102-@115) */
+  w102 -= w115;
+  /* #1903: @102 = (@102+@160) */
+  w102 += w160;
+  /* #1904: @160 = (@102/@12) */
+  w160  = (w102/w012);
+  /* #1905: @115 = (@140*@109) */
+  w115  = (w140*w109);
+  /* #1906: @160 = (@160-@115) */
+  w160 -= w115;
+  /* #1907: @115 = (@7*@160) */
+  w115  = (w007*w160);
+  /* #1908: @114 = (@114+@115) */
+  w114 += w115;
+  /* #1909: (@60[1] += @114) */
+  for (rr=w060+1, cs=(&w114); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #1910: @114 = (@109/@53) */
+  w114  = (w109/w053);
+  /* #1911: @115 = (@138*@109) */
+  w115  = (w138*w109);
+  /* #1912: @119 = (@9*@108) */
+  w119  = (w009*w108);
+  /* #1913: @115 = (@115+@119) */
+  w115 += w119;
+  /* #1914: @119 = (@145*@115) */
+  w119  = (w145*w115);
+  /* #1915: @114 = (@114-@119) */
+  w114 -= w119;
+  /* #1916: @114 = (@56*@114) */
+  w114  = (w056*w114);
+  /* #1917: @97 = (@93*@97) */
+  w097  = (w093*w097);
+  /* #1918: @156 = (@28*@156) */
+  w156  = (w028*w156);
+  /* #1919: @97 = (@97+@156) */
+  w097 += w156;
+  /* #1920: @97 = (@2*@97) */
+  w097  = (w002*w097);
+  /* #1921: @106 = (@92*@106) */
+  w106  = (w092*w106);
+  /* #1922: @150 = (@26*@150) */
+  w150  = (w026*w150);
+  /* #1923: @106 = (@106+@150) */
+  w106 += w150;
+  /* #1924: @106 = (@2*@106) */
+  w106  = (w002*w106);
+  /* #1925: @97 = (@97+@106) */
+  w097 += w106;
+  /* #1926: @111 = (@55*@111) */
+  w111  = (w055*w111);
+  /* #1927: @160 = (@8*@160) */
+  w160  = (w008*w160);
+  /* #1928: @111 = (@111+@160) */
+  w111 += w160;
+  /* #1929: @111 = (@2*@111) */
+  w111  = (w002*w111);
+  /* #1930: @97 = (@97+@111) */
+  w097 += w111;
+  /* #1931: @97 = (2.*@97) */
+  w097 = (2.* w097 );
+  /* #1932: @111 = (@95*@97) */
+  w111  = (w095*w097);
+  /* #1933: @114 = (@114+@111) */
+  w114 += w111;
+  /* #1934: @114 = (-@114) */
+  w114 = (- w114 );
+  /* #1935: (@60[0] += @114) */
+  for (rr=w060+0, cs=(&w114); rr!=w060+1; rr+=1) *rr += *cs++;
+  /* #1936: @159 = (@159/@12) */
+  w159 /= w012;
+  /* #1937: @114 = (@103*@109) */
+  w114  = (w103*w109);
+  /* #1938: @159 = (@159-@114) */
+  w159 -= w114;
+  /* #1939: @159 = (@0*@159) */
+  w159  = (w000*w159);
+  /* #1940: @144 = (@29*@144) */
+  w144  = (w029*w144);
+  /* #1941: @159 = (@159+@144) */
+  w159 += w144;
+  /* #1942: @159 = (-@159) */
+  w159 = (- w159 );
+  /* #1943: @139 = (@139/@12) */
+  w139 /= w012;
+  /* #1944: @144 = (@136*@109) */
+  w144  = (w136*w109);
+  /* #1945: @139 = (@139-@144) */
+  w139 -= w144;
+  /* #1946: @139 = (@57*@139) */
+  w139  = (w057*w139);
+  /* #1947: @146 = (@27*@146) */
+  w146  = (w027*w146);
+  /* #1948: @139 = (@139+@146) */
+  w139 += w146;
+  /* #1949: @159 = (@159-@139) */
+  w159 -= w139;
+  /* #1950: @105 = (@105/@12) */
+  w105 /= w012;
+  /* #1951: @139 = (@100*@109) */
+  w139  = (w100*w109);
+  /* #1952: @105 = (@105-@139) */
+  w105 -= w139;
+  /* #1953: @105 = (@54*@105) */
+  w105  = (w054*w105);
+  /* #1954: @102 = (@25*@102) */
+  w102  = (w025*w102);
+  /* #1955: @105 = (@105+@102) */
+  w105 += w102;
+  /* #1956: @159 = (@159-@105) */
+  w159 -= w105;
+  /* #1957: @108 = (@108/@53) */
+  w108 /= w053;
+  /* #1958: @115 = (@101*@115) */
+  w115  = (w101*w115);
+  /* #1959: @108 = (@108-@115) */
+  w108 -= w115;
+  /* #1960: @108 = (@56*@108) */
+  w108  = (w056*w108);
+  /* #1961: @97 = (@96*@97) */
+  w097  = (w096*w097);
+  /* #1962: @108 = (@108+@97) */
+  w108 += w097;
+  /* #1963: @159 = (@159+@108) */
+  w159 += w108;
+  /* #1964: @159 = (@159/@12) */
+  w159 /= w012;
+  /* #1965: @109 = (@110*@109) */
+  w109  = (w110*w109);
+  /* #1966: @159 = (@159-@109) */
+  w159 -= w109;
+  /* #1967: @137 = (@3*@159) */
+  for (i=0, rr=w137, cr=w003; i<3; ++i) (*rr++)  = ((*cr++)*w159);
+  /* #1968: @154 = (@94*@154) */
+  for (i=0, rr=w154, cs=w154; i<3; ++i) (*rr++)  = (w094*(*cs++));
+  /* #1969: @137 = (@137+@154) */
+  for (i=0, rr=w137, cs=w154; i<3; ++i) (*rr++) += (*cs++);
+  /* #1970: (@60[1:4] += @137) */
+  for (rr=w060+1, cs=w137; rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #1971: @14 = (@11?@60:0) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #1972: @60 = (-@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (- *cs++ );
+  /* #1973: @60 = (@6?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #1974: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #1975: (@34[:4] += @14) */
+  for (rr=w034+0, cs=w014; rr!=w034+4; rr+=1) *rr += *cs++;
+  /* #1976: @5 = mac(@23,@34,@4) */
+  casadi_copy(w004, 8, w005);
+  for (i=0, rr=w005; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w023+j, ct=w034+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  /* #1977: @98 = @33; (@98[:8] += @5) */
+  casadi_copy(w033, 14, w098);
+  for (rr=w098+0, cs=w005; rr!=w098+8; rr+=1) *rr += *cs++;
+  /* #1978: {@159, @109, @108, @97, @115, @105, @102, @139, @146, @144, @114, @111, @160, @106} = vertsplit(@98) */
+  w159 = w098[0];
+  w109 = w098[1];
+  w108 = w098[2];
+  w097 = w098[3];
+  w115 = w098[4];
+  w105 = w098[5];
+  w102 = w098[6];
+  w139 = w098[7];
+  w146 = w098[8];
+  w144 = w098[9];
+  w114 = w098[10];
+  w111 = w098[11];
+  w160 = w098[12];
+  w106 = w098[13];
+  /* #1979: @148 = vertcat(@99, @107, @104, @151, @159, @109, @108, @97, @115, @105, @102, @139, @146, @144, @114, @111, @160, @106) */
+  rr=w148;
+  *rr++ = w099;
+  *rr++ = w107;
+  *rr++ = w104;
+  *rr++ = w151;
+  *rr++ = w159;
+  *rr++ = w109;
+  *rr++ = w108;
+  *rr++ = w097;
+  *rr++ = w115;
+  *rr++ = w105;
+  *rr++ = w102;
+  *rr++ = w139;
+  *rr++ = w146;
+  *rr++ = w144;
+  *rr++ = w114;
+  *rr++ = w111;
+  *rr++ = w160;
+  *rr++ = w106;
+  /* #1980: @149 = @148[:12] */
+  for (rr=w149, cs=w148+0; cs!=w148+12; cs+=1) *rr++ = *cs;
+  /* #1981: (@112[12, 13, 14, 15, 40, 41, 42, 43, 44, 45, 46, 47] = @149) */
+  for (cii=casadi_s21, rr=w112, cs=w149; cii!=casadi_s21+12; ++cii, ++cs) rr[*cii] = *cs;
+  /* #1982: (@112[3, 7, 11, 15, 19, 27, 35, 43, 51, 59, 67, 75] = @149) */
+  for (cii=casadi_s22, rr=w112, cs=w149; cii!=casadi_s22+12; ++cii, ++cs) rr[*cii] = *cs;
+  /* #1983: @99 = ones(18x1,1nz) */
+  w099 = 1.;
+  /* #1984: {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, @107, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@99) */
+  w107 = w099;
+  /* #1985: @107 = sparsity_cast(@107) */
+  /* #1986: @5 = mac(@24,@107,@4) */
+  casadi_copy(w004, 8, w005);
+  casadi_mtimes(w024, casadi_s7, (&w107), casadi_s23, w005, casadi_s5, w, 0);
+  /* #1987: @14 = @5[:4] */
+  for (rr=w014, cs=w005+0; cs!=w005+4; cs+=1) *rr++ = *cs;
+  /* #1988: @60 = (-@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) *rr++ = (- *cs++ );
+  /* #1989: @60 = (@6?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #1990: @14 = (@11?@14:0) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #1991: @60 = (@60+@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #1992: @107 = @60[0] */
+  for (rr=(&w107), cs=w060+0; cs!=w060+1; cs+=1) *rr++ = *cs;
+  /* #1993: @99 = @60[1] */
+  for (rr=(&w099), cs=w060+1; cs!=w060+2; cs+=1) *rr++ = *cs;
+  /* #1994: @104 = (-@99) */
+  w104 = (- w099 );
+  /* #1995: @151 = @60[2] */
+  for (rr=(&w151), cs=w060+2; cs!=w060+3; cs+=1) *rr++ = *cs;
+  /* #1996: @159 = (-@151) */
+  w159 = (- w151 );
+  /* #1997: @109 = @60[3] */
+  for (rr=(&w109), cs=w060+3; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #1998: @108 = (-@109) */
+  w108 = (- w109 );
+  /* #1999: @14 = vertcat(@107, @104, @159, @108) */
+  rr=w014;
+  *rr++ = w107;
+  *rr++ = w104;
+  *rr++ = w159;
+  *rr++ = w108;
+  /* #2000: @72 = @14' */
+  casadi_copy(w014, 4, w072);
+  /* #2001: @20 = mac(@66,@72,@16) */
+  casadi_copy(w016, 16, w020);
+  for (i=0, rr=w020; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w066+j, ct=w072+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #2002: @137 = @60[1:4] */
+  for (rr=w137, cs=w060+1; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #2003: @104 = dot(@3, @137) */
+  w104 = casadi_dot(3, w003, w137);
+  /* #2004: @104 = (@104/@12) */
+  w104 /= w012;
+  /* #2005: @159 = (@96*@104) */
+  w159  = (w096*w104);
+  /* #2006: @108 = (@95*@107) */
+  w108  = (w095*w107);
+  /* #2007: @159 = (@159-@108) */
+  w159 -= w108;
+  /* #2008: @159 = (2.*@159) */
+  w159 = (2.* w159 );
+  /* #2009: @159 = (@2*@159) */
+  w159  = (w002*w159);
+  /* #2010: @108 = (@8*@159) */
+  w108  = (w008*w159);
+  /* #2011: @97 = (@7*@99) */
+  w097  = (w007*w099);
+  /* #2012: @108 = (@108+@97) */
+  w108 += w097;
+  /* #2013: @108 = (@108/@12) */
+  w108 /= w012;
+  /* #2014: @97 = (@25*@104) */
+  w097  = (w025*w104);
+  /* #2015: @108 = (@108-@97) */
+  w108 -= w097;
+  /* #2016: @97 = (@26*@159) */
+  w097  = (w026*w159);
+  /* #2017: @115 = (@7*@151) */
+  w115  = (w007*w151);
+  /* #2018: @97 = (@97+@115) */
+  w097 += w115;
+  /* #2019: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #2020: @115 = (@27*@104) */
+  w115  = (w027*w104);
+  /* #2021: @97 = (@97-@115) */
+  w097 -= w115;
+  /* #2022: @115 = (@28*@159) */
+  w115  = (w028*w159);
+  /* #2023: @105 = (@7*@109) */
+  w105  = (w007*w109);
+  /* #2024: @115 = (@115+@105) */
+  w115 += w105;
+  /* #2025: @115 = (@115/@12) */
+  w115 /= w012;
+  /* #2026: @105 = (@29*@104) */
+  w105  = (w029*w104);
+  /* #2027: @115 = (@115-@105) */
+  w115 -= w105;
+  /* #2028: @60 = mac(@17,@14,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w014+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2029: @105 = @5[4] */
+  for (rr=(&w105), cs=w005+4; cs!=w005+5; cs+=1) *rr++ = *cs;
+  /* #2030: @102 = @5[5] */
+  for (rr=(&w102), cs=w005+5; cs!=w005+6; cs+=1) *rr++ = *cs;
+  /* #2031: @139 = (-@102) */
+  w139 = (- w102 );
+  /* #2032: @146 = @5[6] */
+  for (rr=(&w146), cs=w005+6; cs!=w005+7; cs+=1) *rr++ = *cs;
+  /* #2033: @144 = (-@146) */
+  w144 = (- w146 );
+  /* #2034: @114 = @5[7] */
+  for (rr=(&w114), cs=w005+7; cs!=w005+8; cs+=1) *rr++ = *cs;
+  /* #2035: @111 = (-@114) */
+  w111 = (- w114 );
+  /* #2036: @14 = horzcat(@105, @139, @144, @111) */
+  rr=w014;
+  *rr++ = w105;
+  *rr++ = w139;
+  *rr++ = w144;
+  *rr++ = w111;
+  /* #2037: @14 = @14' */
+  /* #2038: @72 = horzcat(@102, @105, @111, @146) */
+  rr=w072;
+  *rr++ = w102;
+  *rr++ = w105;
+  *rr++ = w111;
+  *rr++ = w146;
+  /* #2039: @72 = @72' */
+  /* #2040: @73 = horzcat(@146, @114, @105, @139) */
+  rr=w073;
+  *rr++ = w146;
+  *rr++ = w114;
+  *rr++ = w105;
+  *rr++ = w139;
+  /* #2041: @73 = @73' */
+  /* #2042: @74 = horzcat(@114, @144, @102, @105) */
+  rr=w074;
+  *rr++ = w114;
+  *rr++ = w144;
+  *rr++ = w102;
+  *rr++ = w105;
+  /* #2043: @74 = @74' */
+  /* #2044: @71 = horzcat(@14, @72, @73, @74) */
+  rr=w071;
+  for (i=0, cs=w014; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w072; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w073; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w074; i<4; ++i) *rr++ = *cs++;
+  /* #2045: @67 = @71' */
+  for (i=0, rr=w067, cs=w071; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #2046: @14 = mac(@67,@10,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w067+j, ct=w010+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2047: @60 = (@60+@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #2048: @60 = (2.*@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #2049: @114 = @60[1] */
+  for (rr=(&w114), cs=w060+1; cs!=w060+2; cs+=1) *rr++ = *cs;
+  /* #2050: @144 = @60[2] */
+  for (rr=(&w144), cs=w060+2; cs!=w060+3; cs+=1) *rr++ = *cs;
+  /* #2051: @102 = @60[3] */
+  for (rr=(&w102), cs=w060+3; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #2052: @154 = vertcat(@114, @144, @102) */
+  rr=w154;
+  *rr++ = w114;
+  *rr++ = w144;
+  *rr++ = w102;
+  /* #2053: @133 = mac(@37,@154,@35) */
+  casadi_copy(w035, 3, w133);
+  for (i=0, rr=w133; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w154+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2054: @114 = (-@115) */
+  w114 = (- w115 );
+  /* #2055: @123 = horzcat(@113, @114, @97) */
+  rr=w123;
+  *rr++ = w114;
+  *rr++ = w097;
+  /* #2056: @123 = @123' */
+  /* #2057: @114 = (-@108) */
+  w114 = (- w108 );
+  /* #2058: @124 = horzcat(@115, @113, @114) */
+  rr=w124;
+  *rr++ = w115;
+  *rr++ = w114;
+  /* #2059: @124 = @124' */
+  /* #2060: @114 = (-@97) */
+  w114 = (- w097 );
+  /* #2061: @125 = horzcat(@114, @108, @113) */
+  rr=w125;
+  *rr++ = w114;
+  *rr++ = w108;
+  /* #2062: @125 = @125' */
+  /* #2063: @65 = horzcat(@123, @124, @125) */
+  rr=w065;
+  for (i=0, cs=w123; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w124; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w125; i<2; ++i) *rr++ = *cs++;
+  /* #2064: @62 = @65' */
+  casadi_trans(w065,casadi_s8, w062, casadi_s8, iw);
+  /* #2065: @65 = (@2*@62) */
+  for (i=0, rr=w065, cs=w062; i<6; ++i) (*rr++)  = (w002*(*cs++));
+  /* #2066: @65 = (-@65) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) *rr++ = (- *cs++ );
+  /* #2067: @65 = (@31?@65:0) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #2068: @126 = dense(@65) */
+  casadi_densify(w065, casadi_s8, w126, 0);
+  /* #2069: @127 = vertcat(@108, @97, @115) */
+  rr=w127;
+  *rr++ = w108;
+  *rr++ = w097;
+  *rr++ = w115;
+  /* #2070: @114 = dot(@36, @127) */
+  w114 = casadi_dot(3, w036, w127);
+  /* #2071: @114 = (@114/@30) */
+  w114 /= w030;
+  /* #2072: @144 = (@2*@114) */
+  w144  = (w002*w114);
+  /* #2073: @102 = (@44*@144) */
+  w102  = (w044*w144);
+  /* #2074: @105 = (@47*@144) */
+  w105  = (w047*w144);
+  /* #2075: @146 = (@43*@105) */
+  w146  = (w043*w105);
+  /* #2076: @146 = (@102-@146) */
+  w146  = (w102-w146);
+  /* #2077: @146 = (@146/@48) */
+  w146 /= w048;
+  /* #2078: @139 = (@45*@102) */
+  w139  = (w045*w102);
+  /* #2079: @146 = (@146-@139) */
+  w146 -= w139;
+  /* #2080: @128 = @146[0, 0, 0] */
+  for (cii=casadi_s0, rr=w128, cs=(&w146); cii!=casadi_s0+3; ++cii) *rr++ = cs[*cii];
+  /* #2081: @130 = dense(@128) */
+  casadi_densify(w128, casadi_s1, w130, 0);
+  /* #2082: @131 = (@42*@144) */
+  for (i=0, rr=w131, cr=w042; i<9; ++i) (*rr++)  = ((*cr++)*w144);
+  /* #2083: @62 = (@62/@46) */
+  for (i=0, rr=w062; i<6; ++i) (*rr++) /= w046;
+  /* #2084: @129 = dense(@62) */
+  casadi_densify(w062, casadi_s8, w129, 0);
+  /* #2085: @152 = (@77*@114) */
+  for (i=0, rr=w152, cr=w077; i<9; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2086: @129 = (@129-@152) */
+  for (i=0, rr=w129, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2087: @152 = (@43*@129) */
+  for (i=0, rr=w152, cs=w129; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #2088: @131 = (@131+@152) */
+  for (i=0, rr=w131, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2089: @130 = (@130-@131) */
+  for (i=0, rr=w130, cs=w131; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2090: @128 = (@127/@46) */
+  for (i=0, rr=w128, cr=w127; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2091: @135 = (@83*@114) */
+  for (i=0, rr=w135, cr=w083; i<3; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2092: @128 = (@128-@135) */
+  for (i=0, rr=w128, cs=w135; i<3; ++i) (*rr++) -= (*cs++);
+  /* #2093: @135 = @128' */
+  casadi_copy(w128, 3, w135);
+  /* #2094: @131 = mac(@38,@135,@49) */
+  casadi_copy(w049, 9, w131);
+  for (i=0, rr=w131; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w038+j, ct=w135+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2095: @152 = mac(@128,@39,@49) */
+  casadi_copy(w049, 9, w152);
+  for (i=0, rr=w152; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w128+j, ct=w039+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2096: @131 = (@131+@152) */
+  for (i=0, rr=w131, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2097: @152 = (@50*@131) */
+  for (i=0, rr=w152, cs=w131; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #2098: @132 = (@51*@146) */
+  for (i=0, rr=w132, cr=w051; i<9; ++i) (*rr++)  = ((*cr++)*w146);
+  /* #2099: @152 = (@152-@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2100: @130 = (@130+@152) */
+  for (i=0, rr=w130, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2101: @130 = (@32?@130:0) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2102: @126 = (@126+@130) */
+  for (i=0, rr=w126, cs=w130; i<9; ++i) (*rr++) += (*cs++);
+  /* #2103: @88 = mac(@126,@40,@35) */
+  casadi_copy(w035, 3, w088);
+  for (i=0, rr=w088; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w126+j, ct=w040+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2104: @133 = (@133+@88) */
+  for (i=0, rr=w133, cs=w088; i<3; ++i) (*rr++) += (*cs++);
+  /* #2105: @62 = vertcat(@108, @97, @115, @133) */
+  rr=w062;
+  *rr++ = w108;
+  *rr++ = w097;
+  *rr++ = w115;
+  for (i=0, cs=w133; i<3; ++i) *rr++ = *cs++;
+  /* #2106: @62 = @62' */
+  /* #2107: @65 = mac(@62,@64,@1) */
+  casadi_copy(w001, 6, w065);
+  for (i=0, rr=w065; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w062+j, ct=wr064+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #2108: @65 = @65' */
+  /* #2109: @63 = mac(@62,@68,@1) */
+  casadi_copy(w001, 6, w063);
+  for (i=0, rr=w063; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w062+j, ct=w068+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #2110: @63 = @63' */
+  /* #2111: @65 = (@65+@63) */
+  for (i=0, rr=w065, cs=w063; i<6; ++i) (*rr++) += (*cs++);
+  /* #2112: {@139, @111, @160, @133} = vertsplit(@65) */
+  w139 = w065[0];
+  w111 = w065[1];
+  w160 = w065[2];
+  casadi_copy(w065+3, 3, w133);
+  /* #2113: @88 = mac(@41,@133,@35) */
+  casadi_copy(w035, 3, w088);
+  for (i=0, rr=w088; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w133+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2114: @130 = @126' */
+  for (i=0, rr=w130, cs=w126; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #2115: @81 = mac(@130,@61,@35) */
+  casadi_copy(w035, 3, w081);
+  for (i=0, rr=w081; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w130+j, ct=w061+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2116: @88 = (@88+@81) */
+  for (i=0, rr=w088, cs=w081; i<3; ++i) (*rr++) += (*cs++);
+  /* #2117: {@106, @150, @156} = vertsplit(@88) */
+  w106 = w088[0];
+  w150 = w088[1];
+  w156 = w088[2];
+  /* #2118: @60 = @13; (@60[3] += @156) */
+  casadi_copy(w013, 4, w060);
+  for (rr=w060+3, cs=(&w156); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #2119: (@60[2] += @150) */
+  for (rr=w060+2, cs=(&w150); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #2120: (@60[1] += @106) */
+  for (rr=w060+1, cs=(&w106); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #2121: @60 = (2.*@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #2122: @67 = mac(@60,@15,@16) */
+  casadi_copy(w016, 16, w067);
+  for (i=0, rr=w067; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w060+j, ct=w015+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #2123: @20 = (@20+@67) */
+  for (i=0, rr=w020, cs=w067; i<16; ++i) (*rr++) += (*cs++);
+  /* #2124: @67 = @20' */
+  for (i=0, rr=w067, cs=w020; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #2125: {@14, @72, @73, @74} = horzsplit(@67) */
+  casadi_copy(w067, 4, w014);
+  casadi_copy(w067+4, 4, w072);
+  casadi_copy(w067+8, 4, w073);
+  casadi_copy(w067+12, 4, w074);
+  /* #2126: @74 = @74' */
+  /* #2127: {@106, @150, @156, @119} = horzsplit(@74) */
+  w106 = w074[0];
+  w150 = w074[1];
+  w156 = w074[2];
+  w119 = w074[3];
+  /* #2128: @5 = @4; (@5[4] += @119) */
+  casadi_copy(w004, 8, w005);
+  for (rr=w005+4, cs=(&w119); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #2129: (@5[5] += @156) */
+  for (rr=w005+5, cs=(&w156); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #2130: @150 = (-@150) */
+  w150 = (- w150 );
+  /* #2131: (@5[6] += @150) */
+  for (rr=w005+6, cs=(&w150); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #2132: (@5[7] += @106) */
+  for (rr=w005+7, cs=(&w106); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #2133: @73 = @73' */
+  /* #2134: {@106, @150, @156, @119} = horzsplit(@73) */
+  w106 = w073[0];
+  w150 = w073[1];
+  w156 = w073[2];
+  w119 = w073[3];
+  /* #2135: @119 = (-@119) */
+  w119 = (- w119 );
+  /* #2136: (@5[5] += @119) */
+  for (rr=w005+5, cs=(&w119); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #2137: (@5[4] += @156) */
+  for (rr=w005+4, cs=(&w156); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #2138: (@5[7] += @150) */
+  for (rr=w005+7, cs=(&w150); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #2139: (@5[6] += @106) */
+  for (rr=w005+6, cs=(&w106); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #2140: @72 = @72' */
+  /* #2141: {@106, @150, @156, @119} = horzsplit(@72) */
+  w106 = w072[0];
+  w150 = w072[1];
+  w156 = w072[2];
+  w119 = w072[3];
+  /* #2142: (@5[6] += @119) */
+  for (rr=w005+6, cs=(&w119); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #2143: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #2144: (@5[7] += @156) */
+  for (rr=w005+7, cs=(&w156); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #2145: (@5[4] += @150) */
+  for (rr=w005+4, cs=(&w150); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #2146: (@5[5] += @106) */
+  for (rr=w005+5, cs=(&w106); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #2147: @14 = @14' */
+  /* #2148: {@106, @150, @156, @119} = horzsplit(@14) */
+  w106 = w014[0];
+  w150 = w014[1];
+  w156 = w014[2];
+  w119 = w014[3];
+  /* #2149: @119 = (-@119) */
+  w119 = (- w119 );
+  /* #2150: (@5[7] += @119) */
+  for (rr=w005+7, cs=(&w119); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #2151: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #2152: (@5[6] += @156) */
+  for (rr=w005+6, cs=(&w156); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #2153: @150 = (-@150) */
+  w150 = (- w150 );
+  /* #2154: (@5[5] += @150) */
+  for (rr=w005+5, cs=(&w150); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #2155: (@5[4] += @106) */
+  for (rr=w005+4, cs=(&w106); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #2156: @14 = mac(@21,@60,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w021+j, ct=w060+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2157: @60 = mac(@71,@66,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w071+j, ct=w066+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2158: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #2159: {@106, @150, @156, @119} = vertsplit(@14) */
+  w106 = w014[0];
+  w150 = w014[1];
+  w156 = w014[2];
+  w119 = w014[3];
+  /* #2160: @119 = (-@119) */
+  w119 = (- w119 );
+  /* #2161: @14 = @13; (@14[3] += @119) */
+  casadi_copy(w013, 4, w014);
+  for (rr=w014+3, cs=(&w119); rr!=w014+4; rr+=1) *rr += *cs++;
+  /* #2162: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #2163: (@14[2] += @156) */
+  for (rr=w014+2, cs=(&w156); rr!=w014+3; rr+=1) *rr += *cs++;
+  /* #2164: @150 = (-@150) */
+  w150 = (- w150 );
+  /* #2165: (@14[1] += @150) */
+  for (rr=w014+1, cs=(&w150); rr!=w014+2; rr+=1) *rr += *cs++;
+  /* #2166: (@14[0] += @106) */
+  for (rr=w014+0, cs=(&w106); rr!=w014+1; rr+=1) *rr += *cs++;
+  /* #2167: @106 = (@93*@159) */
+  w106  = (w093*w159);
+  /* #2168: @130 = (@52*@144) */
+  for (i=0, rr=w130, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w144);
+  /* #2169: @154 = @154' */
+  /* #2170: @126 = mac(@61,@154,@49) */
+  casadi_copy(w049, 9, w126);
+  for (i=0, rr=w126; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w061+j, ct=w154+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2171: @152 = mac(@133,@69,@49) */
+  casadi_copy(w049, 9, w152);
+  for (i=0, rr=w152; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w133+j, ct=w069+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2172: @126 = (@126+@152) */
+  for (i=0, rr=w126, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2173: @152 = (@43*@126) */
+  for (i=0, rr=w152, cs=w126; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #2174: @130 = (@130+@152) */
+  for (i=0, rr=w130, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2175: @152 = (@130/@46) */
+  for (i=0, rr=w152, cr=w130; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2176: @132 = (@76*@114) */
+  for (i=0, rr=w132, cr=w076; i<9; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2177: @152 = (@152-@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2178: @152 = (-@152) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2179: @152 = (@32?@152:0) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2180: @132 = (@2*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #2181: @132 = (-@132) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2182: @132 = (@31?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #2183: @152 = (@152+@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #2184: @132 = @152' */
+  for (i=0, rr=w132, cs=w152; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #2185: {@133, @154, @88} = horzsplit(@132) */
+  casadi_copy(w132, 3, w133);
+  casadi_copy(w132+3, 3, w154);
+  casadi_copy(w132+6, 3, w088);
+  /* #2186: @154 = @154' */
+  /* #2187: {@150, NULL, @156} = horzsplit(@154) */
+  w150 = w154[0];
+  w156 = w154[2];
+  /* #2188: @160 = (@160+@150) */
+  w160 += w150;
+  /* #2189: @133 = @133' */
+  /* #2190: {NULL, @150, @119} = horzsplit(@133) */
+  w150 = w133[1];
+  w119 = w133[2];
+  /* #2191: @160 = (@160-@150) */
+  w160 -= w150;
+  /* #2192: @133 = mac(@78,@128,@35) */
+  casadi_copy(w035, 3, w133);
+  for (i=0, rr=w133; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w078+j, ct=w128+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2193: @132 = (@50*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #2194: @152 = (@52*@146) */
+  for (i=0, rr=w152, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w146);
+  /* #2195: @132 = (@132-@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2196: @132 = (@32?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2197: @154 = mac(@132,@38,@35) */
+  casadi_copy(w035, 3, w154);
+  for (i=0, rr=w154; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w132+j, ct=w038+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2198: @133 = (@133+@154) */
+  for (i=0, rr=w133, cs=w154; i<3; ++i) (*rr++) += (*cs++);
+  /* #2199: @154 = mac(@39,@132,@80) */
+  casadi_copy(w080, 3, w154);
+  for (i=0, rr=w154; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w039+j, ct=w132+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #2200: @81 = mac(@135,@78,@80) */
+  casadi_copy(w080, 3, w081);
+  for (i=0, rr=w081; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w135+j, ct=w078+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #2201: @154 = (@154+@81) */
+  for (i=0, rr=w154, cs=w081; i<3; ++i) (*rr++) += (*cs++);
+  /* #2202: @154 = @154' */
+  /* #2203: @133 = (@133+@154) */
+  for (i=0, rr=w133, cs=w154; i<3; ++i) (*rr++) += (*cs++);
+  /* #2204: @154 = (@133/@46) */
+  for (i=0, rr=w154, cr=w133; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2205: @81 = (@82*@114) */
+  for (i=0, rr=w081, cr=w082; i<3; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2206: @154 = (@154-@81) */
+  for (i=0, rr=w154, cs=w081; i<3; ++i) (*rr++) -= (*cs++);
+  /* #2207: @150 = dot(@84, @133) */
+  w150 = casadi_dot(3, w084, w133);
+  /* #2208: @128 = (@128/@46) */
+  for (i=0, rr=w128; i<3; ++i) (*rr++) /= w046;
+  /* #2209: @133 = (@122*@114) */
+  for (i=0, rr=w133, cr=w122; i<3; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2210: @128 = (@128-@133) */
+  for (i=0, rr=w128, cs=w133; i<3; ++i) (*rr++) -= (*cs++);
+  /* #2211: @128 = (-@128) */
+  for (i=0, rr=w128, cs=w128; i<3; ++i) *rr++ = (- *cs++ );
+  /* #2212: @155 = dot(@128, @79) */
+  w155 = casadi_dot(3, w128, w079);
+  /* #2213: @150 = (@150+@155) */
+  w150 += w155;
+  /* #2214: @130 = (-@130) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2215: @130 = (@32?@130:0) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2216: @155 = dot(@85, @130) */
+  w155 = casadi_dot(9, w085, w130);
+  /* #2217: @130 = (@129/@46) */
+  for (i=0, rr=w130, cr=w129; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2218: @132 = (@134*@114) */
+  for (i=0, rr=w132, cr=w134; i<9; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2219: @130 = (@130-@132) */
+  for (i=0, rr=w130, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2220: @130 = (-@130) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2221: @118 = dot(@130, @75) */
+  w118 = casadi_dot(9, w130, w075);
+  /* #2222: @155 = (@155+@118) */
+  w155 += w118;
+  /* #2223: @150 = (@150+@155) */
+  w150 += w155;
+  /* #2224: @130 = (-@126) */
+  for (i=0, rr=w130, cs=w126; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2225: @130 = (@32?@130:0) */
+  for (i=0, rr=w130, cs=w130; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2226: @155 = dot(@42, @130) */
+  w155 = casadi_dot(9, w042, w130);
+  /* #2227: @118 = dot(@129, @86) */
+  w118 = casadi_dot(9, w129, w086);
+  /* #2228: @155 = (@155+@118) */
+  w155 += w118;
+  /* #2229: @146 = (@146/@48) */
+  w146 /= w048;
+  /* #2230: @118 = (@143*@102) */
+  w118  = (w143*w102);
+  /* #2231: @146 = (@146-@118) */
+  w146 -= w118;
+  /* #2232: @146 = (@59*@146) */
+  w146  = (w059*w146);
+  /* #2233: @126 = (@32?@126:0) */
+  for (i=0, rr=w126, cs=w126; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2234: @118 = dot(@51, @126) */
+  w118 = casadi_dot(9, w051, w126);
+  /* #2235: @157 = dot(@131, @87) */
+  w157 = casadi_dot(9, w131, w087);
+  /* #2236: @118 = (@118+@157) */
+  w118 += w157;
+  /* #2237: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #2238: @128 = project(@126) */
+  casadi_sparsify(w126, w128, casadi_s1, 0);
+  /* #2239: (@118[0, 0, 0] += @128) */
+  for (cii=casadi_s0, rr=(&w118), cs=w128; cii!=casadi_s0+3; ++cii, ++cs) rr[*cii] += *cs;
+  /* #2240: @157 = (@45*@118) */
+  w157  = (w045*w118);
+  /* #2241: @146 = (@146+@157) */
+  w146 += w157;
+  /* #2242: @146 = (@44*@146) */
+  w146  = (w044*w146);
+  /* #2243: @157 = (@89*@105) */
+  w157  = (w089*w105);
+  /* #2244: @146 = (@146-@157) */
+  w146 -= w157;
+  /* #2245: @155 = (@155-@146) */
+  w155 -= w146;
+  /* #2246: @118 = (@118/@48) */
+  w118 /= w048;
+  /* #2247: @146 = (@116*@102) */
+  w146  = (w116*w102);
+  /* #2248: @118 = (@118-@146) */
+  w118 -= w146;
+  /* #2249: @146 = (@44*@118) */
+  w146  = (w044*w118);
+  /* #2250: @105 = (@90*@105) */
+  w105  = (w090*w105);
+  /* #2251: @146 = (@146-@105) */
+  w146 -= w105;
+  /* #2252: @155 = (@155+@146) */
+  w155 += w146;
+  /* #2253: @102 = (@91*@102) */
+  w102  = (w091*w102);
+  /* #2254: @144 = (@90*@144) */
+  w144  = (w090*w144);
+  /* #2255: @118 = (@43*@118) */
+  w118  = (w043*w118);
+  /* #2256: @144 = (@144+@118) */
+  w144 += w118;
+  /* #2257: @144 = (@47*@144) */
+  w144  = (w047*w144);
+  /* #2258: @102 = (@102+@144) */
+  w102 += w144;
+  /* #2259: @155 = (@155-@102) */
+  w155 -= w102;
+  /* #2260: @155 = (@2*@155) */
+  w155  = (w002*w155);
+  /* #2261: @150 = (@150+@155) */
+  w150 += w155;
+  /* #2262: @150 = (@150/@30) */
+  w150 /= w030;
+  /* #2263: @114 = (@142*@114) */
+  w114  = (w142*w114);
+  /* #2264: @150 = (@150-@114) */
+  w150 -= w114;
+  /* #2265: @128 = (@36*@150) */
+  for (i=0, rr=w128, cr=w036; i<3; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #2266: @127 = (@58*@127) */
+  for (i=0, rr=w127, cs=w127; i<3; ++i) (*rr++)  = (w058*(*cs++));
+  /* #2267: @128 = (@128+@127) */
+  for (i=0, rr=w128, cs=w127; i<3; ++i) (*rr++) += (*cs++);
+  /* #2268: @154 = (@154+@128) */
+  for (i=0, rr=w154, cs=w128; i<3; ++i) (*rr++) += (*cs++);
+  /* #2269: {@150, @114, @155} = vertsplit(@154) */
+  w150 = w154[0];
+  w114 = w154[1];
+  w155 = w154[2];
+  /* #2270: @160 = (@160+@155) */
+  w160 += w155;
+  /* #2271: @155 = (@160/@12) */
+  w155  = (w160/w012);
+  /* #2272: @102 = (@117*@104) */
+  w102  = (w117*w104);
+  /* #2273: @155 = (@155-@102) */
+  w155 -= w102;
+  /* #2274: @102 = (@7*@155) */
+  w102  = (w007*w155);
+  /* #2275: @106 = (@106+@102) */
+  w106 += w102;
+  /* #2276: (@14[3] += @106) */
+  for (rr=w014+3, cs=(&w106); rr!=w014+4; rr+=1) *rr += *cs++;
+  /* #2277: @106 = (@92*@159) */
+  w106  = (w092*w159);
+  /* #2278: @88 = @88' */
+  /* #2279: {@102, @144, NULL} = horzsplit(@88) */
+  w102 = w088[0];
+  w144 = w088[1];
+  /* #2280: @111 = (@111-@102) */
+  w111 -= w102;
+  /* #2281: @111 = (@111+@119) */
+  w111 += w119;
+  /* #2282: @111 = (@111+@114) */
+  w111 += w114;
+  /* #2283: @114 = (@111/@12) */
+  w114  = (w111/w012);
+  /* #2284: @119 = (@141*@104) */
+  w119  = (w141*w104);
+  /* #2285: @114 = (@114-@119) */
+  w114 -= w119;
+  /* #2286: @119 = (@7*@114) */
+  w119  = (w007*w114);
+  /* #2287: @106 = (@106+@119) */
+  w106 += w119;
+  /* #2288: (@14[2] += @106) */
+  for (rr=w014+2, cs=(&w106); rr!=w014+3; rr+=1) *rr += *cs++;
+  /* #2289: @159 = (@55*@159) */
+  w159  = (w055*w159);
+  /* #2290: @139 = (@139+@144) */
+  w139 += w144;
+  /* #2291: @139 = (@139-@156) */
+  w139 -= w156;
+  /* #2292: @139 = (@139+@150) */
+  w139 += w150;
+  /* #2293: @150 = (@139/@12) */
+  w150  = (w139/w012);
+  /* #2294: @156 = (@140*@104) */
+  w156  = (w140*w104);
+  /* #2295: @150 = (@150-@156) */
+  w150 -= w156;
+  /* #2296: @156 = (@7*@150) */
+  w156  = (w007*w150);
+  /* #2297: @159 = (@159+@156) */
+  w159 += w156;
+  /* #2298: (@14[1] += @159) */
+  for (rr=w014+1, cs=(&w159); rr!=w014+2; rr+=1) *rr += *cs++;
+  /* #2299: @159 = (@104/@53) */
+  w159  = (w104/w053);
+  /* #2300: @156 = (@138*@104) */
+  w156  = (w138*w104);
+  /* #2301: @144 = (@9*@107) */
+  w144  = (w009*w107);
+  /* #2302: @156 = (@156+@144) */
+  w156 += w144;
+  /* #2303: @144 = (@145*@156) */
+  w144  = (w145*w156);
+  /* #2304: @159 = (@159-@144) */
+  w159 -= w144;
+  /* #2305: @159 = (@56*@159) */
+  w159  = (w056*w159);
+  /* #2306: @109 = (@93*@109) */
+  w109  = (w093*w109);
+  /* #2307: @155 = (@28*@155) */
+  w155  = (w028*w155);
+  /* #2308: @109 = (@109+@155) */
+  w109 += w155;
+  /* #2309: @109 = (@2*@109) */
+  w109  = (w002*w109);
+  /* #2310: @151 = (@92*@151) */
+  w151  = (w092*w151);
+  /* #2311: @114 = (@26*@114) */
+  w114  = (w026*w114);
+  /* #2312: @151 = (@151+@114) */
+  w151 += w114;
+  /* #2313: @151 = (@2*@151) */
+  w151  = (w002*w151);
+  /* #2314: @109 = (@109+@151) */
+  w109 += w151;
+  /* #2315: @99 = (@55*@99) */
+  w099  = (w055*w099);
+  /* #2316: @150 = (@8*@150) */
+  w150  = (w008*w150);
+  /* #2317: @99 = (@99+@150) */
+  w099 += w150;
+  /* #2318: @99 = (@2*@99) */
+  w099  = (w002*w099);
+  /* #2319: @109 = (@109+@99) */
+  w109 += w099;
+  /* #2320: @109 = (2.*@109) */
+  w109 = (2.* w109 );
+  /* #2321: @99 = (@95*@109) */
+  w099  = (w095*w109);
+  /* #2322: @159 = (@159+@99) */
+  w159 += w099;
+  /* #2323: @159 = (-@159) */
+  w159 = (- w159 );
+  /* #2324: (@14[0] += @159) */
+  for (rr=w014+0, cs=(&w159); rr!=w014+1; rr+=1) *rr += *cs++;
+  /* #2325: @115 = (@115/@12) */
+  w115 /= w012;
+  /* #2326: @159 = (@103*@104) */
+  w159  = (w103*w104);
+  /* #2327: @115 = (@115-@159) */
+  w115 -= w159;
+  /* #2328: @115 = (@0*@115) */
+  w115  = (w000*w115);
+  /* #2329: @160 = (@29*@160) */
+  w160  = (w029*w160);
+  /* #2330: @115 = (@115+@160) */
+  w115 += w160;
+  /* #2331: @115 = (-@115) */
+  w115 = (- w115 );
+  /* #2332: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #2333: @160 = (@136*@104) */
+  w160  = (w136*w104);
+  /* #2334: @97 = (@97-@160) */
+  w097 -= w160;
+  /* #2335: @97 = (@57*@97) */
+  w097  = (w057*w097);
+  /* #2336: @111 = (@27*@111) */
+  w111  = (w027*w111);
+  /* #2337: @97 = (@97+@111) */
+  w097 += w111;
+  /* #2338: @115 = (@115-@97) */
+  w115 -= w097;
+  /* #2339: @108 = (@108/@12) */
+  w108 /= w012;
+  /* #2340: @97 = (@100*@104) */
+  w097  = (w100*w104);
+  /* #2341: @108 = (@108-@97) */
+  w108 -= w097;
+  /* #2342: @108 = (@54*@108) */
+  w108  = (w054*w108);
+  /* #2343: @139 = (@25*@139) */
+  w139  = (w025*w139);
+  /* #2344: @108 = (@108+@139) */
+  w108 += w139;
+  /* #2345: @115 = (@115-@108) */
+  w115 -= w108;
+  /* #2346: @107 = (@107/@53) */
+  w107 /= w053;
+  /* #2347: @156 = (@101*@156) */
+  w156  = (w101*w156);
+  /* #2348: @107 = (@107-@156) */
+  w107 -= w156;
+  /* #2349: @107 = (@56*@107) */
+  w107  = (w056*w107);
+  /* #2350: @109 = (@96*@109) */
+  w109  = (w096*w109);
+  /* #2351: @107 = (@107+@109) */
+  w107 += w109;
+  /* #2352: @115 = (@115+@107) */
+  w115 += w107;
+  /* #2353: @115 = (@115/@12) */
+  w115 /= w012;
+  /* #2354: @104 = (@110*@104) */
+  w104  = (w110*w104);
+  /* #2355: @115 = (@115-@104) */
+  w115 -= w104;
+  /* #2356: @88 = (@3*@115) */
+  for (i=0, rr=w088, cr=w003; i<3; ++i) (*rr++)  = ((*cr++)*w115);
+  /* #2357: @137 = (@94*@137) */
+  for (i=0, rr=w137, cs=w137; i<3; ++i) (*rr++)  = (w094*(*cs++));
+  /* #2358: @88 = (@88+@137) */
+  for (i=0, rr=w088, cs=w137; i<3; ++i) (*rr++) += (*cs++);
+  /* #2359: (@14[1:4] += @88) */
+  for (rr=w014+1, cs=w088; rr!=w014+4; rr+=1) *rr += *cs++;
+  /* #2360: @60 = (@11?@14:0) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #2361: @14 = (-@14) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) *rr++ = (- *cs++ );
+  /* #2362: @14 = (@6?@14:0) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #2363: @60 = (@60+@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #2364: (@5[:4] += @60) */
+  for (rr=w005+0, cs=w060; rr!=w005+4; rr+=1) *rr += *cs++;
+  /* #2365: @34 = mac(@23,@5,@4) */
+  casadi_copy(w004, 8, w034);
+  for (i=0, rr=w034; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w023+j, ct=w005+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  /* #2366: @98 = @33; (@98[:8] += @34) */
+  casadi_copy(w033, 14, w098);
+  for (rr=w098+0, cs=w034; rr!=w098+8; rr+=1) *rr += *cs++;
+  /* #2367: {@115, @104, @107, @109, @156, @108, @139, @97, @111, @160, @159, @99, @150, @151} = vertsplit(@98) */
+  w115 = w098[0];
+  w104 = w098[1];
+  w107 = w098[2];
+  w109 = w098[3];
+  w156 = w098[4];
+  w108 = w098[5];
+  w139 = w098[6];
+  w097 = w098[7];
+  w111 = w098[8];
+  w160 = w098[9];
+  w159 = w098[10];
+  w099 = w098[11];
+  w150 = w098[12];
+  w151 = w098[13];
+  /* #2368: @98 = vertcat(@113, @113, @113, @113, @115, @104, @107, @109, @156, @108, @139, @97, @111, @160, @159, @99, @150, @151) */
+  rr=w098;
+  *rr++ = w115;
+  *rr++ = w104;
+  *rr++ = w107;
+  *rr++ = w109;
+  *rr++ = w156;
+  *rr++ = w108;
+  *rr++ = w139;
+  *rr++ = w097;
+  *rr++ = w111;
+  *rr++ = w160;
+  *rr++ = w159;
+  *rr++ = w099;
+  *rr++ = w150;
+  *rr++ = w151;
+  /* #2369: @34 = @98[:8] */
+  for (rr=w034, cs=w098+0; cs!=w098+8; cs+=1) *rr++ = *cs;
+  /* #2370: (@112[48:56] = @34) */
+  for (rr=w112+48, cs=w034; rr!=w112+56; rr+=1) *rr = *cs++;
+  /* #2371: (@112[20:84:8] = @34) */
+  for (rr=w112+20, cs=w034; rr!=w112+84; rr+=8) *rr = *cs++;
+  /* #2372: @115 = ones(18x1,1nz) */
+  w115 = 1.;
+  /* #2373: {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, @104, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@115) */
+  w104 = w115;
+  /* #2374: @104 = sparsity_cast(@104) */
+  /* #2375: @34 = mac(@24,@104,@4) */
+  casadi_copy(w004, 8, w034);
+  casadi_mtimes(w024, casadi_s7, (&w104), casadi_s24, w034, casadi_s5, w, 0);
+  /* #2376: @60 = @34[:4] */
+  for (rr=w060, cs=w034+0; cs!=w034+4; cs+=1) *rr++ = *cs;
+  /* #2377: @14 = (-@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) *rr++ = (- *cs++ );
+  /* #2378: @14 = (@6?@14:0) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #2379: @60 = (@11?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #2380: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #2381: @104 = @14[0] */
+  for (rr=(&w104), cs=w014+0; cs!=w014+1; cs+=1) *rr++ = *cs;
+  /* #2382: @115 = @14[1] */
+  for (rr=(&w115), cs=w014+1; cs!=w014+2; cs+=1) *rr++ = *cs;
+  /* #2383: @107 = (-@115) */
+  w107 = (- w115 );
+  /* #2384: @109 = @14[2] */
+  for (rr=(&w109), cs=w014+2; cs!=w014+3; cs+=1) *rr++ = *cs;
+  /* #2385: @156 = (-@109) */
+  w156 = (- w109 );
+  /* #2386: @108 = @14[3] */
+  for (rr=(&w108), cs=w014+3; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #2387: @139 = (-@108) */
+  w139 = (- w108 );
+  /* #2388: @60 = vertcat(@104, @107, @156, @139) */
+  rr=w060;
+  *rr++ = w104;
+  *rr++ = w107;
+  *rr++ = w156;
+  *rr++ = w139;
+  /* #2389: @72 = @60' */
+  casadi_copy(w060, 4, w072);
+  /* #2390: @71 = mac(@66,@72,@16) */
+  casadi_copy(w016, 16, w071);
+  for (i=0, rr=w071; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w066+j, ct=w072+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #2391: @88 = @14[1:4] */
+  for (rr=w088, cs=w014+1; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #2392: @107 = dot(@3, @88) */
+  w107 = casadi_dot(3, w003, w088);
+  /* #2393: @107 = (@107/@12) */
+  w107 /= w012;
+  /* #2394: @156 = (@96*@107) */
+  w156  = (w096*w107);
+  /* #2395: @139 = (@95*@104) */
+  w139  = (w095*w104);
+  /* #2396: @156 = (@156-@139) */
+  w156 -= w139;
+  /* #2397: @156 = (2.*@156) */
+  w156 = (2.* w156 );
+  /* #2398: @156 = (@2*@156) */
+  w156  = (w002*w156);
+  /* #2399: @139 = (@8*@156) */
+  w139  = (w008*w156);
+  /* #2400: @97 = (@7*@115) */
+  w097  = (w007*w115);
+  /* #2401: @139 = (@139+@97) */
+  w139 += w097;
+  /* #2402: @139 = (@139/@12) */
+  w139 /= w012;
+  /* #2403: @97 = (@25*@107) */
+  w097  = (w025*w107);
+  /* #2404: @139 = (@139-@97) */
+  w139 -= w097;
+  /* #2405: @97 = (@26*@156) */
+  w097  = (w026*w156);
+  /* #2406: @111 = (@7*@109) */
+  w111  = (w007*w109);
+  /* #2407: @97 = (@97+@111) */
+  w097 += w111;
+  /* #2408: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #2409: @111 = (@27*@107) */
+  w111  = (w027*w107);
+  /* #2410: @97 = (@97-@111) */
+  w097 -= w111;
+  /* #2411: @111 = (@28*@156) */
+  w111  = (w028*w156);
+  /* #2412: @160 = (@7*@108) */
+  w160  = (w007*w108);
+  /* #2413: @111 = (@111+@160) */
+  w111 += w160;
+  /* #2414: @111 = (@111/@12) */
+  w111 /= w012;
+  /* #2415: @160 = (@29*@107) */
+  w160  = (w029*w107);
+  /* #2416: @111 = (@111-@160) */
+  w111 -= w160;
+  /* #2417: @14 = mac(@17,@60,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w060+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2418: @160 = @34[4] */
+  for (rr=(&w160), cs=w034+4; cs!=w034+5; cs+=1) *rr++ = *cs;
+  /* #2419: @159 = @34[5] */
+  for (rr=(&w159), cs=w034+5; cs!=w034+6; cs+=1) *rr++ = *cs;
+  /* #2420: @99 = (-@159) */
+  w099 = (- w159 );
+  /* #2421: @150 = @34[6] */
+  for (rr=(&w150), cs=w034+6; cs!=w034+7; cs+=1) *rr++ = *cs;
+  /* #2422: @151 = (-@150) */
+  w151 = (- w150 );
+  /* #2423: @114 = @34[7] */
+  for (rr=(&w114), cs=w034+7; cs!=w034+8; cs+=1) *rr++ = *cs;
+  /* #2424: @155 = (-@114) */
+  w155 = (- w114 );
+  /* #2425: @60 = horzcat(@160, @99, @151, @155) */
+  rr=w060;
+  *rr++ = w160;
+  *rr++ = w099;
+  *rr++ = w151;
+  *rr++ = w155;
+  /* #2426: @60 = @60' */
+  /* #2427: @72 = horzcat(@159, @160, @155, @150) */
+  rr=w072;
+  *rr++ = w159;
+  *rr++ = w160;
+  *rr++ = w155;
+  *rr++ = w150;
+  /* #2428: @72 = @72' */
+  /* #2429: @73 = horzcat(@150, @114, @160, @99) */
+  rr=w073;
+  *rr++ = w150;
+  *rr++ = w114;
+  *rr++ = w160;
+  *rr++ = w099;
+  /* #2430: @73 = @73' */
+  /* #2431: @74 = horzcat(@114, @151, @159, @160) */
+  rr=w074;
+  *rr++ = w114;
+  *rr++ = w151;
+  *rr++ = w159;
+  *rr++ = w160;
+  /* #2432: @74 = @74' */
+  /* #2433: @67 = horzcat(@60, @72, @73, @74) */
+  rr=w067;
+  for (i=0, cs=w060; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w072; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w073; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w074; i<4; ++i) *rr++ = *cs++;
+  /* #2434: @20 = @67' */
+  for (i=0, rr=w020, cs=w067; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #2435: @60 = mac(@20,@10,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w020+j, ct=w010+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2436: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #2437: @14 = (2.*@14) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #2438: @114 = @14[1] */
+  for (rr=(&w114), cs=w014+1; cs!=w014+2; cs+=1) *rr++ = *cs;
+  /* #2439: @151 = @14[2] */
+  for (rr=(&w151), cs=w014+2; cs!=w014+3; cs+=1) *rr++ = *cs;
+  /* #2440: @159 = @14[3] */
+  for (rr=(&w159), cs=w014+3; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #2441: @137 = vertcat(@114, @151, @159) */
+  rr=w137;
+  *rr++ = w114;
+  *rr++ = w151;
+  *rr++ = w159;
+  /* #2442: @154 = mac(@37,@137,@35) */
+  casadi_copy(w035, 3, w154);
+  for (i=0, rr=w154; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w137+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2443: @114 = (-@111) */
+  w114 = (- w111 );
+  /* #2444: @123 = horzcat(@113, @114, @97) */
+  rr=w123;
+  *rr++ = w114;
+  *rr++ = w097;
+  /* #2445: @123 = @123' */
+  /* #2446: @114 = (-@139) */
+  w114 = (- w139 );
+  /* #2447: @124 = horzcat(@111, @113, @114) */
+  rr=w124;
+  *rr++ = w111;
+  *rr++ = w114;
+  /* #2448: @124 = @124' */
+  /* #2449: @114 = (-@97) */
+  w114 = (- w097 );
+  /* #2450: @125 = horzcat(@114, @139, @113) */
+  rr=w125;
+  *rr++ = w114;
+  *rr++ = w139;
+  /* #2451: @125 = @125' */
+  /* #2452: @65 = horzcat(@123, @124, @125) */
+  rr=w065;
+  for (i=0, cs=w123; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w124; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w125; i<2; ++i) *rr++ = *cs++;
+  /* #2453: @63 = @65' */
+  casadi_trans(w065,casadi_s8, w063, casadi_s8, iw);
+  /* #2454: @65 = (@2*@63) */
+  for (i=0, rr=w065, cs=w063; i<6; ++i) (*rr++)  = (w002*(*cs++));
+  /* #2455: @65 = (-@65) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) *rr++ = (- *cs++ );
+  /* #2456: @65 = (@31?@65:0) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #2457: @126 = dense(@65) */
+  casadi_densify(w065, casadi_s8, w126, 0);
+  /* #2458: @128 = vertcat(@139, @97, @111) */
+  rr=w128;
+  *rr++ = w139;
+  *rr++ = w097;
+  *rr++ = w111;
+  /* #2459: @114 = dot(@36, @128) */
+  w114 = casadi_dot(3, w036, w128);
+  /* #2460: @114 = (@114/@30) */
+  w114 /= w030;
+  /* #2461: @151 = (@2*@114) */
+  w151  = (w002*w114);
+  /* #2462: @159 = (@44*@151) */
+  w159  = (w044*w151);
+  /* #2463: @160 = (@47*@151) */
+  w160  = (w047*w151);
+  /* #2464: @150 = (@43*@160) */
+  w150  = (w043*w160);
+  /* #2465: @150 = (@159-@150) */
+  w150  = (w159-w150);
+  /* #2466: @150 = (@150/@48) */
+  w150 /= w048;
+  /* #2467: @99 = (@45*@159) */
+  w099  = (w045*w159);
+  /* #2468: @150 = (@150-@99) */
+  w150 -= w099;
+  /* #2469: @127 = @150[0, 0, 0] */
+  for (cii=casadi_s0, rr=w127, cs=(&w150); cii!=casadi_s0+3; ++cii) *rr++ = cs[*cii];
+  /* #2470: @131 = dense(@127) */
+  casadi_densify(w127, casadi_s1, w131, 0);
+  /* #2471: @129 = (@42*@151) */
+  for (i=0, rr=w129, cr=w042; i<9; ++i) (*rr++)  = ((*cr++)*w151);
+  /* #2472: @63 = (@63/@46) */
+  for (i=0, rr=w063; i<6; ++i) (*rr++) /= w046;
+  /* #2473: @130 = dense(@63) */
+  casadi_densify(w063, casadi_s8, w130, 0);
+  /* #2474: @132 = (@77*@114) */
+  for (i=0, rr=w132, cr=w077; i<9; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2475: @130 = (@130-@132) */
+  for (i=0, rr=w130, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2476: @132 = (@43*@130) */
+  for (i=0, rr=w132, cs=w130; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #2477: @129 = (@129+@132) */
+  for (i=0, rr=w129, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #2478: @131 = (@131-@129) */
+  for (i=0, rr=w131, cs=w129; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2479: @127 = (@128/@46) */
+  for (i=0, rr=w127, cr=w128; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2480: @133 = (@83*@114) */
+  for (i=0, rr=w133, cr=w083; i<3; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2481: @127 = (@127-@133) */
+  for (i=0, rr=w127, cs=w133; i<3; ++i) (*rr++) -= (*cs++);
+  /* #2482: @133 = @127' */
+  casadi_copy(w127, 3, w133);
+  /* #2483: @129 = mac(@38,@133,@49) */
+  casadi_copy(w049, 9, w129);
+  for (i=0, rr=w129; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w038+j, ct=w133+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2484: @132 = mac(@127,@39,@49) */
+  casadi_copy(w049, 9, w132);
+  for (i=0, rr=w132; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w127+j, ct=w039+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2485: @129 = (@129+@132) */
+  for (i=0, rr=w129, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #2486: @132 = (@50*@129) */
+  for (i=0, rr=w132, cs=w129; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #2487: @152 = (@51*@150) */
+  for (i=0, rr=w152, cr=w051; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #2488: @132 = (@132-@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2489: @131 = (@131+@132) */
+  for (i=0, rr=w131, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #2490: @131 = (@32?@131:0) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2491: @126 = (@126+@131) */
+  for (i=0, rr=w126, cs=w131; i<9; ++i) (*rr++) += (*cs++);
+  /* #2492: @81 = mac(@126,@40,@35) */
+  casadi_copy(w035, 3, w081);
+  for (i=0, rr=w081; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w126+j, ct=w040+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2493: @154 = (@154+@81) */
+  for (i=0, rr=w154, cs=w081; i<3; ++i) (*rr++) += (*cs++);
+  /* #2494: @63 = vertcat(@139, @97, @111, @154) */
+  rr=w063;
+  *rr++ = w139;
+  *rr++ = w097;
+  *rr++ = w111;
+  for (i=0, cs=w154; i<3; ++i) *rr++ = *cs++;
+  /* #2495: @63 = @63' */
+  /* #2496: @65 = mac(@63,@64,@1) */
+  casadi_copy(w001, 6, w065);
+  for (i=0, rr=w065; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=wr064+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #2497: @65 = @65' */
+  /* #2498: @62 = mac(@63,@68,@1) */
+  casadi_copy(w001, 6, w062);
+  for (i=0, rr=w062; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=w068+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #2499: @62 = @62' */
+  /* #2500: @65 = (@65+@62) */
+  for (i=0, rr=w065, cs=w062; i<6; ++i) (*rr++) += (*cs++);
+  /* #2501: {@99, @155, @144, @154} = vertsplit(@65) */
+  w099 = w065[0];
+  w155 = w065[1];
+  w144 = w065[2];
+  casadi_copy(w065+3, 3, w154);
+  /* #2502: @81 = mac(@41,@154,@35) */
+  casadi_copy(w035, 3, w081);
+  for (i=0, rr=w081; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w154+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2503: @131 = @126' */
+  for (i=0, rr=w131, cs=w126; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #2504: @135 = mac(@131,@61,@35) */
+  casadi_copy(w035, 3, w135);
+  for (i=0, rr=w135; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w131+j, ct=w061+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2505: @81 = (@81+@135) */
+  for (i=0, rr=w081, cs=w135; i<3; ++i) (*rr++) += (*cs++);
+  /* #2506: {@106, @119, @102} = vertsplit(@81) */
+  w106 = w081[0];
+  w119 = w081[1];
+  w102 = w081[2];
+  /* #2507: @14 = @13; (@14[3] += @102) */
+  casadi_copy(w013, 4, w014);
+  for (rr=w014+3, cs=(&w102); rr!=w014+4; rr+=1) *rr += *cs++;
+  /* #2508: (@14[2] += @119) */
+  for (rr=w014+2, cs=(&w119); rr!=w014+3; rr+=1) *rr += *cs++;
+  /* #2509: (@14[1] += @106) */
+  for (rr=w014+1, cs=(&w106); rr!=w014+2; rr+=1) *rr += *cs++;
+  /* #2510: @14 = (2.*@14) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #2511: @20 = mac(@14,@15,@16) */
+  casadi_copy(w016, 16, w020);
+  for (i=0, rr=w020; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w014+j, ct=w015+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #2512: @71 = (@71+@20) */
+  for (i=0, rr=w071, cs=w020; i<16; ++i) (*rr++) += (*cs++);
+  /* #2513: @20 = @71' */
+  for (i=0, rr=w020, cs=w071; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #2514: {@60, @72, @73, @74} = horzsplit(@20) */
+  casadi_copy(w020, 4, w060);
+  casadi_copy(w020+4, 4, w072);
+  casadi_copy(w020+8, 4, w073);
+  casadi_copy(w020+12, 4, w074);
+  /* #2515: @74 = @74' */
+  /* #2516: {@106, @119, @102, @118} = horzsplit(@74) */
+  w106 = w074[0];
+  w119 = w074[1];
+  w102 = w074[2];
+  w118 = w074[3];
+  /* #2517: @34 = @4; (@34[4] += @118) */
+  casadi_copy(w004, 8, w034);
+  for (rr=w034+4, cs=(&w118); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #2518: (@34[5] += @102) */
+  for (rr=w034+5, cs=(&w102); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #2519: @119 = (-@119) */
+  w119 = (- w119 );
+  /* #2520: (@34[6] += @119) */
+  for (rr=w034+6, cs=(&w119); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #2521: (@34[7] += @106) */
+  for (rr=w034+7, cs=(&w106); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #2522: @73 = @73' */
+  /* #2523: {@106, @119, @102, @118} = horzsplit(@73) */
+  w106 = w073[0];
+  w119 = w073[1];
+  w102 = w073[2];
+  w118 = w073[3];
+  /* #2524: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #2525: (@34[5] += @118) */
+  for (rr=w034+5, cs=(&w118); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #2526: (@34[4] += @102) */
+  for (rr=w034+4, cs=(&w102); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #2527: (@34[7] += @119) */
+  for (rr=w034+7, cs=(&w119); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #2528: (@34[6] += @106) */
+  for (rr=w034+6, cs=(&w106); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #2529: @72 = @72' */
+  /* #2530: {@106, @119, @102, @118} = horzsplit(@72) */
+  w106 = w072[0];
+  w119 = w072[1];
+  w102 = w072[2];
+  w118 = w072[3];
+  /* #2531: (@34[6] += @118) */
+  for (rr=w034+6, cs=(&w118); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #2532: @102 = (-@102) */
+  w102 = (- w102 );
+  /* #2533: (@34[7] += @102) */
+  for (rr=w034+7, cs=(&w102); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #2534: (@34[4] += @119) */
+  for (rr=w034+4, cs=(&w119); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #2535: (@34[5] += @106) */
+  for (rr=w034+5, cs=(&w106); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #2536: @60 = @60' */
+  /* #2537: {@106, @119, @102, @118} = horzsplit(@60) */
+  w106 = w060[0];
+  w119 = w060[1];
+  w102 = w060[2];
+  w118 = w060[3];
+  /* #2538: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #2539: (@34[7] += @118) */
+  for (rr=w034+7, cs=(&w118); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #2540: @102 = (-@102) */
+  w102 = (- w102 );
+  /* #2541: (@34[6] += @102) */
+  for (rr=w034+6, cs=(&w102); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #2542: @119 = (-@119) */
+  w119 = (- w119 );
+  /* #2543: (@34[5] += @119) */
+  for (rr=w034+5, cs=(&w119); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #2544: (@34[4] += @106) */
+  for (rr=w034+4, cs=(&w106); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #2545: @60 = mac(@21,@14,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w021+j, ct=w014+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2546: @14 = mac(@67,@66,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w067+j, ct=w066+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2547: @60 = (@60+@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #2548: {@106, @119, @102, @118} = vertsplit(@60) */
+  w106 = w060[0];
+  w119 = w060[1];
+  w102 = w060[2];
+  w118 = w060[3];
+  /* #2549: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #2550: @60 = @13; (@60[3] += @118) */
+  casadi_copy(w013, 4, w060);
+  for (rr=w060+3, cs=(&w118); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #2551: @102 = (-@102) */
+  w102 = (- w102 );
+  /* #2552: (@60[2] += @102) */
+  for (rr=w060+2, cs=(&w102); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #2553: @119 = (-@119) */
+  w119 = (- w119 );
+  /* #2554: (@60[1] += @119) */
+  for (rr=w060+1, cs=(&w119); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #2555: (@60[0] += @106) */
+  for (rr=w060+0, cs=(&w106); rr!=w060+1; rr+=1) *rr += *cs++;
+  /* #2556: @106 = (@93*@156) */
+  w106  = (w093*w156);
+  /* #2557: @131 = (@52*@151) */
+  for (i=0, rr=w131, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w151);
+  /* #2558: @137 = @137' */
+  /* #2559: @126 = mac(@61,@137,@49) */
+  casadi_copy(w049, 9, w126);
+  for (i=0, rr=w126; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w061+j, ct=w137+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2560: @132 = mac(@154,@69,@49) */
+  casadi_copy(w049, 9, w132);
+  for (i=0, rr=w132; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w154+j, ct=w069+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2561: @126 = (@126+@132) */
+  for (i=0, rr=w126, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #2562: @132 = (@43*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #2563: @131 = (@131+@132) */
+  for (i=0, rr=w131, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #2564: @132 = (@131/@46) */
+  for (i=0, rr=w132, cr=w131; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2565: @152 = (@76*@114) */
+  for (i=0, rr=w152, cr=w076; i<9; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2566: @132 = (@132-@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2567: @132 = (-@132) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2568: @132 = (@32?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2569: @152 = (@2*@126) */
+  for (i=0, rr=w152, cs=w126; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #2570: @152 = (-@152) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2571: @152 = (@31?@152:0) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #2572: @132 = (@132+@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2573: @152 = @132' */
+  for (i=0, rr=w152, cs=w132; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #2574: {@154, @137, @81} = horzsplit(@152) */
+  casadi_copy(w152, 3, w154);
+  casadi_copy(w152+3, 3, w137);
+  casadi_copy(w152+6, 3, w081);
+  /* #2575: @137 = @137' */
+  /* #2576: {@119, NULL, @102} = horzsplit(@137) */
+  w119 = w137[0];
+  w102 = w137[2];
+  /* #2577: @144 = (@144+@119) */
+  w144 += w119;
+  /* #2578: @154 = @154' */
+  /* #2579: {NULL, @119, @118} = horzsplit(@154) */
+  w119 = w154[1];
+  w118 = w154[2];
+  /* #2580: @144 = (@144-@119) */
+  w144 -= w119;
+  /* #2581: @154 = mac(@78,@127,@35) */
+  casadi_copy(w035, 3, w154);
+  for (i=0, rr=w154; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w078+j, ct=w127+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2582: @152 = (@50*@126) */
+  for (i=0, rr=w152, cs=w126; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #2583: @132 = (@52*@150) */
+  for (i=0, rr=w132, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w150);
+  /* #2584: @152 = (@152-@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2585: @152 = (@32?@152:0) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2586: @137 = mac(@152,@38,@35) */
+  casadi_copy(w035, 3, w137);
+  for (i=0, rr=w137; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w152+j, ct=w038+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2587: @154 = (@154+@137) */
+  for (i=0, rr=w154, cs=w137; i<3; ++i) (*rr++) += (*cs++);
+  /* #2588: @137 = mac(@39,@152,@80) */
+  casadi_copy(w080, 3, w137);
+  for (i=0, rr=w137; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w039+j, ct=w152+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #2589: @135 = mac(@133,@78,@80) */
+  casadi_copy(w080, 3, w135);
+  for (i=0, rr=w135; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w133+j, ct=w078+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #2590: @137 = (@137+@135) */
+  for (i=0, rr=w137, cs=w135; i<3; ++i) (*rr++) += (*cs++);
+  /* #2591: @137 = @137' */
+  /* #2592: @154 = (@154+@137) */
+  for (i=0, rr=w154, cs=w137; i<3; ++i) (*rr++) += (*cs++);
+  /* #2593: @137 = (@154/@46) */
+  for (i=0, rr=w137, cr=w154; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2594: @135 = (@82*@114) */
+  for (i=0, rr=w135, cr=w082; i<3; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2595: @137 = (@137-@135) */
+  for (i=0, rr=w137, cs=w135; i<3; ++i) (*rr++) -= (*cs++);
+  /* #2596: @119 = dot(@84, @154) */
+  w119 = casadi_dot(3, w084, w154);
+  /* #2597: @127 = (@127/@46) */
+  for (i=0, rr=w127; i<3; ++i) (*rr++) /= w046;
+  /* #2598: @154 = (@122*@114) */
+  for (i=0, rr=w154, cr=w122; i<3; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2599: @127 = (@127-@154) */
+  for (i=0, rr=w127, cs=w154; i<3; ++i) (*rr++) -= (*cs++);
+  /* #2600: @127 = (-@127) */
+  for (i=0, rr=w127, cs=w127; i<3; ++i) *rr++ = (- *cs++ );
+  /* #2601: @146 = dot(@127, @79) */
+  w146 = casadi_dot(3, w127, w079);
+  /* #2602: @119 = (@119+@146) */
+  w119 += w146;
+  /* #2603: @131 = (-@131) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2604: @131 = (@32?@131:0) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2605: @146 = dot(@85, @131) */
+  w146 = casadi_dot(9, w085, w131);
+  /* #2606: @131 = (@130/@46) */
+  for (i=0, rr=w131, cr=w130; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2607: @152 = (@134*@114) */
+  for (i=0, rr=w152, cr=w134; i<9; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2608: @131 = (@131-@152) */
+  for (i=0, rr=w131, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2609: @131 = (-@131) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2610: @105 = dot(@131, @75) */
+  w105 = casadi_dot(9, w131, w075);
+  /* #2611: @146 = (@146+@105) */
+  w146 += w105;
+  /* #2612: @119 = (@119+@146) */
+  w119 += w146;
+  /* #2613: @131 = (-@126) */
+  for (i=0, rr=w131, cs=w126; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2614: @131 = (@32?@131:0) */
+  for (i=0, rr=w131, cs=w131; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2615: @146 = dot(@42, @131) */
+  w146 = casadi_dot(9, w042, w131);
+  /* #2616: @105 = dot(@130, @86) */
+  w105 = casadi_dot(9, w130, w086);
+  /* #2617: @146 = (@146+@105) */
+  w146 += w105;
+  /* #2618: @150 = (@150/@48) */
+  w150 /= w048;
+  /* #2619: @105 = (@143*@159) */
+  w105  = (w143*w159);
+  /* #2620: @150 = (@150-@105) */
+  w150 -= w105;
+  /* #2621: @150 = (@59*@150) */
+  w150  = (w059*w150);
+  /* #2622: @126 = (@32?@126:0) */
+  for (i=0, rr=w126, cs=w126; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2623: @105 = dot(@51, @126) */
+  w105 = casadi_dot(9, w051, w126);
+  /* #2624: @157 = dot(@129, @87) */
+  w157 = casadi_dot(9, w129, w087);
+  /* #2625: @105 = (@105+@157) */
+  w105 += w157;
+  /* #2626: @105 = (-@105) */
+  w105 = (- w105 );
+  /* #2627: @127 = project(@126) */
+  casadi_sparsify(w126, w127, casadi_s1, 0);
+  /* #2628: (@105[0, 0, 0] += @127) */
+  for (cii=casadi_s0, rr=(&w105), cs=w127; cii!=casadi_s0+3; ++cii, ++cs) rr[*cii] += *cs;
+  /* #2629: @157 = (@45*@105) */
+  w157  = (w045*w105);
+  /* #2630: @150 = (@150+@157) */
+  w150 += w157;
+  /* #2631: @150 = (@44*@150) */
+  w150  = (w044*w150);
+  /* #2632: @157 = (@89*@160) */
+  w157  = (w089*w160);
+  /* #2633: @150 = (@150-@157) */
+  w150 -= w157;
+  /* #2634: @146 = (@146-@150) */
+  w146 -= w150;
+  /* #2635: @105 = (@105/@48) */
+  w105 /= w048;
+  /* #2636: @150 = (@116*@159) */
+  w150  = (w116*w159);
+  /* #2637: @105 = (@105-@150) */
+  w105 -= w150;
+  /* #2638: @150 = (@44*@105) */
+  w150  = (w044*w105);
+  /* #2639: @160 = (@90*@160) */
+  w160  = (w090*w160);
+  /* #2640: @150 = (@150-@160) */
+  w150 -= w160;
+  /* #2641: @146 = (@146+@150) */
+  w146 += w150;
+  /* #2642: @159 = (@91*@159) */
+  w159  = (w091*w159);
+  /* #2643: @151 = (@90*@151) */
+  w151  = (w090*w151);
+  /* #2644: @105 = (@43*@105) */
+  w105  = (w043*w105);
+  /* #2645: @151 = (@151+@105) */
+  w151 += w105;
+  /* #2646: @151 = (@47*@151) */
+  w151  = (w047*w151);
+  /* #2647: @159 = (@159+@151) */
+  w159 += w151;
+  /* #2648: @146 = (@146-@159) */
+  w146 -= w159;
+  /* #2649: @146 = (@2*@146) */
+  w146  = (w002*w146);
+  /* #2650: @119 = (@119+@146) */
+  w119 += w146;
+  /* #2651: @119 = (@119/@30) */
+  w119 /= w030;
+  /* #2652: @114 = (@142*@114) */
+  w114  = (w142*w114);
+  /* #2653: @119 = (@119-@114) */
+  w119 -= w114;
+  /* #2654: @127 = (@36*@119) */
+  for (i=0, rr=w127, cr=w036; i<3; ++i) (*rr++)  = ((*cr++)*w119);
+  /* #2655: @128 = (@58*@128) */
+  for (i=0, rr=w128, cs=w128; i<3; ++i) (*rr++)  = (w058*(*cs++));
+  /* #2656: @127 = (@127+@128) */
+  for (i=0, rr=w127, cs=w128; i<3; ++i) (*rr++) += (*cs++);
+  /* #2657: @137 = (@137+@127) */
+  for (i=0, rr=w137, cs=w127; i<3; ++i) (*rr++) += (*cs++);
+  /* #2658: {@119, @114, @146} = vertsplit(@137) */
+  w119 = w137[0];
+  w114 = w137[1];
+  w146 = w137[2];
+  /* #2659: @144 = (@144+@146) */
+  w144 += w146;
+  /* #2660: @146 = (@144/@12) */
+  w146  = (w144/w012);
+  /* #2661: @159 = (@117*@107) */
+  w159  = (w117*w107);
+  /* #2662: @146 = (@146-@159) */
+  w146 -= w159;
+  /* #2663: @159 = (@7*@146) */
+  w159  = (w007*w146);
+  /* #2664: @106 = (@106+@159) */
+  w106 += w159;
+  /* #2665: (@60[3] += @106) */
+  for (rr=w060+3, cs=(&w106); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #2666: @106 = (@92*@156) */
+  w106  = (w092*w156);
+  /* #2667: @81 = @81' */
+  /* #2668: {@159, @151, NULL} = horzsplit(@81) */
+  w159 = w081[0];
+  w151 = w081[1];
+  /* #2669: @155 = (@155-@159) */
+  w155 -= w159;
+  /* #2670: @155 = (@155+@118) */
+  w155 += w118;
+  /* #2671: @155 = (@155+@114) */
+  w155 += w114;
+  /* #2672: @114 = (@155/@12) */
+  w114  = (w155/w012);
+  /* #2673: @118 = (@141*@107) */
+  w118  = (w141*w107);
+  /* #2674: @114 = (@114-@118) */
+  w114 -= w118;
+  /* #2675: @118 = (@7*@114) */
+  w118  = (w007*w114);
+  /* #2676: @106 = (@106+@118) */
+  w106 += w118;
+  /* #2677: (@60[2] += @106) */
+  for (rr=w060+2, cs=(&w106); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #2678: @156 = (@55*@156) */
+  w156  = (w055*w156);
+  /* #2679: @99 = (@99+@151) */
+  w099 += w151;
+  /* #2680: @99 = (@99-@102) */
+  w099 -= w102;
+  /* #2681: @99 = (@99+@119) */
+  w099 += w119;
+  /* #2682: @119 = (@99/@12) */
+  w119  = (w099/w012);
+  /* #2683: @102 = (@140*@107) */
+  w102  = (w140*w107);
+  /* #2684: @119 = (@119-@102) */
+  w119 -= w102;
+  /* #2685: @102 = (@7*@119) */
+  w102  = (w007*w119);
+  /* #2686: @156 = (@156+@102) */
+  w156 += w102;
+  /* #2687: (@60[1] += @156) */
+  for (rr=w060+1, cs=(&w156); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #2688: @156 = (@107/@53) */
+  w156  = (w107/w053);
+  /* #2689: @102 = (@138*@107) */
+  w102  = (w138*w107);
+  /* #2690: @151 = (@9*@104) */
+  w151  = (w009*w104);
+  /* #2691: @102 = (@102+@151) */
+  w102 += w151;
+  /* #2692: @151 = (@145*@102) */
+  w151  = (w145*w102);
+  /* #2693: @156 = (@156-@151) */
+  w156 -= w151;
+  /* #2694: @156 = (@56*@156) */
+  w156  = (w056*w156);
+  /* #2695: @108 = (@93*@108) */
+  w108  = (w093*w108);
+  /* #2696: @146 = (@28*@146) */
+  w146  = (w028*w146);
+  /* #2697: @108 = (@108+@146) */
+  w108 += w146;
+  /* #2698: @108 = (@2*@108) */
+  w108  = (w002*w108);
+  /* #2699: @109 = (@92*@109) */
+  w109  = (w092*w109);
+  /* #2700: @114 = (@26*@114) */
+  w114  = (w026*w114);
+  /* #2701: @109 = (@109+@114) */
+  w109 += w114;
+  /* #2702: @109 = (@2*@109) */
+  w109  = (w002*w109);
+  /* #2703: @108 = (@108+@109) */
+  w108 += w109;
+  /* #2704: @115 = (@55*@115) */
+  w115  = (w055*w115);
+  /* #2705: @119 = (@8*@119) */
+  w119  = (w008*w119);
+  /* #2706: @115 = (@115+@119) */
+  w115 += w119;
+  /* #2707: @115 = (@2*@115) */
+  w115  = (w002*w115);
+  /* #2708: @108 = (@108+@115) */
+  w108 += w115;
+  /* #2709: @108 = (2.*@108) */
+  w108 = (2.* w108 );
+  /* #2710: @115 = (@95*@108) */
+  w115  = (w095*w108);
+  /* #2711: @156 = (@156+@115) */
+  w156 += w115;
+  /* #2712: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #2713: (@60[0] += @156) */
+  for (rr=w060+0, cs=(&w156); rr!=w060+1; rr+=1) *rr += *cs++;
+  /* #2714: @111 = (@111/@12) */
+  w111 /= w012;
+  /* #2715: @156 = (@103*@107) */
+  w156  = (w103*w107);
+  /* #2716: @111 = (@111-@156) */
+  w111 -= w156;
+  /* #2717: @111 = (@0*@111) */
+  w111  = (w000*w111);
+  /* #2718: @144 = (@29*@144) */
+  w144  = (w029*w144);
+  /* #2719: @111 = (@111+@144) */
+  w111 += w144;
+  /* #2720: @111 = (-@111) */
+  w111 = (- w111 );
+  /* #2721: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #2722: @144 = (@136*@107) */
+  w144  = (w136*w107);
+  /* #2723: @97 = (@97-@144) */
+  w097 -= w144;
+  /* #2724: @97 = (@57*@97) */
+  w097  = (w057*w097);
+  /* #2725: @155 = (@27*@155) */
+  w155  = (w027*w155);
+  /* #2726: @97 = (@97+@155) */
+  w097 += w155;
+  /* #2727: @111 = (@111-@97) */
+  w111 -= w097;
+  /* #2728: @139 = (@139/@12) */
+  w139 /= w012;
+  /* #2729: @97 = (@100*@107) */
+  w097  = (w100*w107);
+  /* #2730: @139 = (@139-@97) */
+  w139 -= w097;
+  /* #2731: @139 = (@54*@139) */
+  w139  = (w054*w139);
+  /* #2732: @99 = (@25*@99) */
+  w099  = (w025*w099);
+  /* #2733: @139 = (@139+@99) */
+  w139 += w099;
+  /* #2734: @111 = (@111-@139) */
+  w111 -= w139;
+  /* #2735: @104 = (@104/@53) */
+  w104 /= w053;
+  /* #2736: @102 = (@101*@102) */
+  w102  = (w101*w102);
+  /* #2737: @104 = (@104-@102) */
+  w104 -= w102;
+  /* #2738: @104 = (@56*@104) */
+  w104  = (w056*w104);
+  /* #2739: @108 = (@96*@108) */
+  w108  = (w096*w108);
+  /* #2740: @104 = (@104+@108) */
+  w104 += w108;
+  /* #2741: @111 = (@111+@104) */
+  w111 += w104;
+  /* #2742: @111 = (@111/@12) */
+  w111 /= w012;
+  /* #2743: @107 = (@110*@107) */
+  w107  = (w110*w107);
+  /* #2744: @111 = (@111-@107) */
+  w111 -= w107;
+  /* #2745: @81 = (@3*@111) */
+  for (i=0, rr=w081, cr=w003; i<3; ++i) (*rr++)  = ((*cr++)*w111);
+  /* #2746: @88 = (@94*@88) */
+  for (i=0, rr=w088, cs=w088; i<3; ++i) (*rr++)  = (w094*(*cs++));
+  /* #2747: @81 = (@81+@88) */
+  for (i=0, rr=w081, cs=w088; i<3; ++i) (*rr++) += (*cs++);
+  /* #2748: (@60[1:4] += @81) */
+  for (rr=w060+1, cs=w081; rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #2749: @14 = (@11?@60:0) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #2750: @60 = (-@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (- *cs++ );
+  /* #2751: @60 = (@6?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #2752: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #2753: (@34[:4] += @14) */
+  for (rr=w034+0, cs=w014; rr!=w034+4; rr+=1) *rr += *cs++;
+  /* #2754: @5 = mac(@23,@34,@4) */
+  casadi_copy(w004, 8, w005);
+  for (i=0, rr=w005; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w023+j, ct=w034+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  /* #2755: @98 = @33; (@98[:8] += @5) */
+  casadi_copy(w033, 14, w098);
+  for (rr=w098+0, cs=w005; rr!=w098+8; rr+=1) *rr += *cs++;
+  /* #2756: {@111, @107, @104, @108, @102, @139, @99, @97, @155, @144, @156, @115, @119, @109} = vertsplit(@98) */
+  w111 = w098[0];
+  w107 = w098[1];
+  w104 = w098[2];
+  w108 = w098[3];
+  w102 = w098[4];
+  w139 = w098[5];
+  w099 = w098[6];
+  w097 = w098[7];
+  w155 = w098[8];
+  w144 = w098[9];
+  w156 = w098[10];
+  w115 = w098[11];
+  w119 = w098[12];
+  w109 = w098[13];
+  /* #2757: @98 = vertcat(@113, @113, @113, @113, @111, @107, @104, @108, @102, @139, @99, @97, @155, @144, @156, @115, @119, @109) */
+  rr=w098;
+  *rr++ = w111;
+  *rr++ = w107;
+  *rr++ = w104;
+  *rr++ = w108;
+  *rr++ = w102;
+  *rr++ = w139;
+  *rr++ = w099;
+  *rr++ = w097;
+  *rr++ = w155;
+  *rr++ = w144;
+  *rr++ = w156;
+  *rr++ = w115;
+  *rr++ = w119;
+  *rr++ = w109;
+  /* #2758: @5 = @98[:8] */
+  for (rr=w005, cs=w098+0; cs!=w098+8; cs+=1) *rr++ = *cs;
+  /* #2759: (@112[56:64] = @5) */
+  for (rr=w112+56, cs=w005; rr!=w112+64; rr+=1) *rr = *cs++;
+  /* #2760: (@112[21:85:8] = @5) */
+  for (rr=w112+21, cs=w005; rr!=w112+85; rr+=8) *rr = *cs++;
+  /* #2761: @111 = ones(18x1,1nz) */
+  w111 = 1.;
+  /* #2762: {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, @107, NULL, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@111) */
+  w107 = w111;
+  /* #2763: @107 = sparsity_cast(@107) */
+  /* #2764: @5 = mac(@24,@107,@4) */
+  casadi_copy(w004, 8, w005);
+  casadi_mtimes(w024, casadi_s7, (&w107), casadi_s25, w005, casadi_s5, w, 0);
+  /* #2765: @14 = @5[:4] */
+  for (rr=w014, cs=w005+0; cs!=w005+4; cs+=1) *rr++ = *cs;
+  /* #2766: @60 = (-@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) *rr++ = (- *cs++ );
+  /* #2767: @60 = (@6?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #2768: @14 = (@11?@14:0) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #2769: @60 = (@60+@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #2770: @107 = @60[0] */
+  for (rr=(&w107), cs=w060+0; cs!=w060+1; cs+=1) *rr++ = *cs;
+  /* #2771: @111 = @60[1] */
+  for (rr=(&w111), cs=w060+1; cs!=w060+2; cs+=1) *rr++ = *cs;
+  /* #2772: @104 = (-@111) */
+  w104 = (- w111 );
+  /* #2773: @108 = @60[2] */
+  for (rr=(&w108), cs=w060+2; cs!=w060+3; cs+=1) *rr++ = *cs;
+  /* #2774: @102 = (-@108) */
+  w102 = (- w108 );
+  /* #2775: @139 = @60[3] */
+  for (rr=(&w139), cs=w060+3; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #2776: @99 = (-@139) */
+  w099 = (- w139 );
+  /* #2777: @14 = vertcat(@107, @104, @102, @99) */
+  rr=w014;
+  *rr++ = w107;
+  *rr++ = w104;
+  *rr++ = w102;
+  *rr++ = w099;
+  /* #2778: @72 = @14' */
+  casadi_copy(w014, 4, w072);
+  /* #2779: @67 = mac(@66,@72,@16) */
+  casadi_copy(w016, 16, w067);
+  for (i=0, rr=w067; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w066+j, ct=w072+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #2780: @81 = @60[1:4] */
+  for (rr=w081, cs=w060+1; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #2781: @104 = dot(@3, @81) */
+  w104 = casadi_dot(3, w003, w081);
+  /* #2782: @104 = (@104/@12) */
+  w104 /= w012;
+  /* #2783: @102 = (@96*@104) */
+  w102  = (w096*w104);
+  /* #2784: @99 = (@95*@107) */
+  w099  = (w095*w107);
+  /* #2785: @102 = (@102-@99) */
+  w102 -= w099;
+  /* #2786: @102 = (2.*@102) */
+  w102 = (2.* w102 );
+  /* #2787: @102 = (@2*@102) */
+  w102  = (w002*w102);
+  /* #2788: @99 = (@8*@102) */
+  w099  = (w008*w102);
+  /* #2789: @97 = (@7*@111) */
+  w097  = (w007*w111);
+  /* #2790: @99 = (@99+@97) */
+  w099 += w097;
+  /* #2791: @99 = (@99/@12) */
+  w099 /= w012;
+  /* #2792: @97 = (@25*@104) */
+  w097  = (w025*w104);
+  /* #2793: @99 = (@99-@97) */
+  w099 -= w097;
+  /* #2794: @97 = (@26*@102) */
+  w097  = (w026*w102);
+  /* #2795: @155 = (@7*@108) */
+  w155  = (w007*w108);
+  /* #2796: @97 = (@97+@155) */
+  w097 += w155;
+  /* #2797: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #2798: @155 = (@27*@104) */
+  w155  = (w027*w104);
+  /* #2799: @97 = (@97-@155) */
+  w097 -= w155;
+  /* #2800: @155 = (@28*@102) */
+  w155  = (w028*w102);
+  /* #2801: @144 = (@7*@139) */
+  w144  = (w007*w139);
+  /* #2802: @155 = (@155+@144) */
+  w155 += w144;
+  /* #2803: @155 = (@155/@12) */
+  w155 /= w012;
+  /* #2804: @144 = (@29*@104) */
+  w144  = (w029*w104);
+  /* #2805: @155 = (@155-@144) */
+  w155 -= w144;
+  /* #2806: @60 = mac(@17,@14,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w014+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2807: @144 = @5[4] */
+  for (rr=(&w144), cs=w005+4; cs!=w005+5; cs+=1) *rr++ = *cs;
+  /* #2808: @156 = @5[5] */
+  for (rr=(&w156), cs=w005+5; cs!=w005+6; cs+=1) *rr++ = *cs;
+  /* #2809: @115 = (-@156) */
+  w115 = (- w156 );
+  /* #2810: @119 = @5[6] */
+  for (rr=(&w119), cs=w005+6; cs!=w005+7; cs+=1) *rr++ = *cs;
+  /* #2811: @109 = (-@119) */
+  w109 = (- w119 );
+  /* #2812: @114 = @5[7] */
+  for (rr=(&w114), cs=w005+7; cs!=w005+8; cs+=1) *rr++ = *cs;
+  /* #2813: @146 = (-@114) */
+  w146 = (- w114 );
+  /* #2814: @14 = horzcat(@144, @115, @109, @146) */
+  rr=w014;
+  *rr++ = w144;
+  *rr++ = w115;
+  *rr++ = w109;
+  *rr++ = w146;
+  /* #2815: @14 = @14' */
+  /* #2816: @72 = horzcat(@156, @144, @146, @119) */
+  rr=w072;
+  *rr++ = w156;
+  *rr++ = w144;
+  *rr++ = w146;
+  *rr++ = w119;
+  /* #2817: @72 = @72' */
+  /* #2818: @73 = horzcat(@119, @114, @144, @115) */
+  rr=w073;
+  *rr++ = w119;
+  *rr++ = w114;
+  *rr++ = w144;
+  *rr++ = w115;
+  /* #2819: @73 = @73' */
+  /* #2820: @74 = horzcat(@114, @109, @156, @144) */
+  rr=w074;
+  *rr++ = w114;
+  *rr++ = w109;
+  *rr++ = w156;
+  *rr++ = w144;
+  /* #2821: @74 = @74' */
+  /* #2822: @20 = horzcat(@14, @72, @73, @74) */
+  rr=w020;
+  for (i=0, cs=w014; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w072; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w073; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w074; i<4; ++i) *rr++ = *cs++;
+  /* #2823: @71 = @20' */
+  for (i=0, rr=w071, cs=w020; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #2824: @14 = mac(@71,@10,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w071+j, ct=w010+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2825: @60 = (@60+@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #2826: @60 = (2.*@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #2827: @114 = @60[1] */
+  for (rr=(&w114), cs=w060+1; cs!=w060+2; cs+=1) *rr++ = *cs;
+  /* #2828: @109 = @60[2] */
+  for (rr=(&w109), cs=w060+2; cs!=w060+3; cs+=1) *rr++ = *cs;
+  /* #2829: @156 = @60[3] */
+  for (rr=(&w156), cs=w060+3; cs!=w060+4; cs+=1) *rr++ = *cs;
+  /* #2830: @88 = vertcat(@114, @109, @156) */
+  rr=w088;
+  *rr++ = w114;
+  *rr++ = w109;
+  *rr++ = w156;
+  /* #2831: @137 = mac(@37,@88,@35) */
+  casadi_copy(w035, 3, w137);
+  for (i=0, rr=w137; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w088+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2832: @114 = (-@155) */
+  w114 = (- w155 );
+  /* #2833: @123 = horzcat(@113, @114, @97) */
+  rr=w123;
+  *rr++ = w114;
+  *rr++ = w097;
+  /* #2834: @123 = @123' */
+  /* #2835: @114 = (-@99) */
+  w114 = (- w099 );
+  /* #2836: @124 = horzcat(@155, @113, @114) */
+  rr=w124;
+  *rr++ = w155;
+  *rr++ = w114;
+  /* #2837: @124 = @124' */
+  /* #2838: @114 = (-@97) */
+  w114 = (- w097 );
+  /* #2839: @125 = horzcat(@114, @99, @113) */
+  rr=w125;
+  *rr++ = w114;
+  *rr++ = w099;
+  /* #2840: @125 = @125' */
+  /* #2841: @65 = horzcat(@123, @124, @125) */
+  rr=w065;
+  for (i=0, cs=w123; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w124; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w125; i<2; ++i) *rr++ = *cs++;
+  /* #2842: @62 = @65' */
+  casadi_trans(w065,casadi_s8, w062, casadi_s8, iw);
+  /* #2843: @65 = (@2*@62) */
+  for (i=0, rr=w065, cs=w062; i<6; ++i) (*rr++)  = (w002*(*cs++));
+  /* #2844: @65 = (-@65) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) *rr++ = (- *cs++ );
+  /* #2845: @65 = (@31?@65:0) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #2846: @126 = dense(@65) */
+  casadi_densify(w065, casadi_s8, w126, 0);
+  /* #2847: @127 = vertcat(@99, @97, @155) */
+  rr=w127;
+  *rr++ = w099;
+  *rr++ = w097;
+  *rr++ = w155;
+  /* #2848: @114 = dot(@36, @127) */
+  w114 = casadi_dot(3, w036, w127);
+  /* #2849: @114 = (@114/@30) */
+  w114 /= w030;
+  /* #2850: @109 = (@2*@114) */
+  w109  = (w002*w114);
+  /* #2851: @156 = (@44*@109) */
+  w156  = (w044*w109);
+  /* #2852: @144 = (@47*@109) */
+  w144  = (w047*w109);
+  /* #2853: @119 = (@43*@144) */
+  w119  = (w043*w144);
+  /* #2854: @119 = (@156-@119) */
+  w119  = (w156-w119);
+  /* #2855: @119 = (@119/@48) */
+  w119 /= w048;
+  /* #2856: @115 = (@45*@156) */
+  w115  = (w045*w156);
+  /* #2857: @119 = (@119-@115) */
+  w119 -= w115;
+  /* #2858: @128 = @119[0, 0, 0] */
+  for (cii=casadi_s0, rr=w128, cs=(&w119); cii!=casadi_s0+3; ++cii) *rr++ = cs[*cii];
+  /* #2859: @129 = dense(@128) */
+  casadi_densify(w128, casadi_s1, w129, 0);
+  /* #2860: @130 = (@42*@109) */
+  for (i=0, rr=w130, cr=w042; i<9; ++i) (*rr++)  = ((*cr++)*w109);
+  /* #2861: @62 = (@62/@46) */
+  for (i=0, rr=w062; i<6; ++i) (*rr++) /= w046;
+  /* #2862: @131 = dense(@62) */
+  casadi_densify(w062, casadi_s8, w131, 0);
+  /* #2863: @152 = (@77*@114) */
+  for (i=0, rr=w152, cr=w077; i<9; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2864: @131 = (@131-@152) */
+  for (i=0, rr=w131, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2865: @152 = (@43*@131) */
+  for (i=0, rr=w152, cs=w131; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #2866: @130 = (@130+@152) */
+  for (i=0, rr=w130, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2867: @129 = (@129-@130) */
+  for (i=0, rr=w129, cs=w130; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2868: @128 = (@127/@46) */
+  for (i=0, rr=w128, cr=w127; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2869: @154 = (@83*@114) */
+  for (i=0, rr=w154, cr=w083; i<3; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2870: @128 = (@128-@154) */
+  for (i=0, rr=w128, cs=w154; i<3; ++i) (*rr++) -= (*cs++);
+  /* #2871: @154 = @128' */
+  casadi_copy(w128, 3, w154);
+  /* #2872: @130 = mac(@38,@154,@49) */
+  casadi_copy(w049, 9, w130);
+  for (i=0, rr=w130; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w038+j, ct=w154+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2873: @152 = mac(@128,@39,@49) */
+  casadi_copy(w049, 9, w152);
+  for (i=0, rr=w152; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w128+j, ct=w039+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2874: @130 = (@130+@152) */
+  for (i=0, rr=w130, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2875: @152 = (@50*@130) */
+  for (i=0, rr=w152, cs=w130; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #2876: @132 = (@51*@119) */
+  for (i=0, rr=w132, cr=w051; i<9; ++i) (*rr++)  = ((*cr++)*w119);
+  /* #2877: @152 = (@152-@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2878: @129 = (@129+@152) */
+  for (i=0, rr=w129, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2879: @129 = (@32?@129:0) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2880: @126 = (@126+@129) */
+  for (i=0, rr=w126, cs=w129; i<9; ++i) (*rr++) += (*cs++);
+  /* #2881: @135 = mac(@126,@40,@35) */
+  casadi_copy(w035, 3, w135);
+  for (i=0, rr=w135; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w126+j, ct=w040+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2882: @137 = (@137+@135) */
+  for (i=0, rr=w137, cs=w135; i<3; ++i) (*rr++) += (*cs++);
+  /* #2883: @62 = vertcat(@99, @97, @155, @137) */
+  rr=w062;
+  *rr++ = w099;
+  *rr++ = w097;
+  *rr++ = w155;
+  for (i=0, cs=w137; i<3; ++i) *rr++ = *cs++;
+  /* #2884: @62 = @62' */
+  /* #2885: @65 = mac(@62,@64,@1) */
+  casadi_copy(w001, 6, w065);
+  for (i=0, rr=w065; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w062+j, ct=wr064+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #2886: @65 = @65' */
+  /* #2887: @63 = mac(@62,@68,@1) */
+  casadi_copy(w001, 6, w063);
+  for (i=0, rr=w063; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w062+j, ct=w068+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #2888: @63 = @63' */
+  /* #2889: @65 = (@65+@63) */
+  for (i=0, rr=w065, cs=w063; i<6; ++i) (*rr++) += (*cs++);
+  /* #2890: {@115, @146, @151, @137} = vertsplit(@65) */
+  w115 = w065[0];
+  w146 = w065[1];
+  w151 = w065[2];
+  casadi_copy(w065+3, 3, w137);
+  /* #2891: @135 = mac(@41,@137,@35) */
+  casadi_copy(w035, 3, w135);
+  for (i=0, rr=w135; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w137+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2892: @129 = @126' */
+  for (i=0, rr=w129, cs=w126; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #2893: @133 = mac(@129,@61,@35) */
+  casadi_copy(w035, 3, w133);
+  for (i=0, rr=w133; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w129+j, ct=w061+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2894: @135 = (@135+@133) */
+  for (i=0, rr=w135, cs=w133; i<3; ++i) (*rr++) += (*cs++);
+  /* #2895: {@106, @118, @159} = vertsplit(@135) */
+  w106 = w135[0];
+  w118 = w135[1];
+  w159 = w135[2];
+  /* #2896: @60 = @13; (@60[3] += @159) */
+  casadi_copy(w013, 4, w060);
+  for (rr=w060+3, cs=(&w159); rr!=w060+4; rr+=1) *rr += *cs++;
+  /* #2897: (@60[2] += @118) */
+  for (rr=w060+2, cs=(&w118); rr!=w060+3; rr+=1) *rr += *cs++;
+  /* #2898: (@60[1] += @106) */
+  for (rr=w060+1, cs=(&w106); rr!=w060+2; rr+=1) *rr += *cs++;
+  /* #2899: @60 = (2.*@60) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #2900: @71 = mac(@60,@15,@16) */
+  casadi_copy(w016, 16, w071);
+  for (i=0, rr=w071; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w060+j, ct=w015+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #2901: @67 = (@67+@71) */
+  for (i=0, rr=w067, cs=w071; i<16; ++i) (*rr++) += (*cs++);
+  /* #2902: @71 = @67' */
+  for (i=0, rr=w071, cs=w067; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #2903: {@14, @72, @73, @74} = horzsplit(@71) */
+  casadi_copy(w071, 4, w014);
+  casadi_copy(w071+4, 4, w072);
+  casadi_copy(w071+8, 4, w073);
+  casadi_copy(w071+12, 4, w074);
+  /* #2904: @74 = @74' */
+  /* #2905: {@106, @118, @159, @105} = horzsplit(@74) */
+  w106 = w074[0];
+  w118 = w074[1];
+  w159 = w074[2];
+  w105 = w074[3];
+  /* #2906: @5 = @4; (@5[4] += @105) */
+  casadi_copy(w004, 8, w005);
+  for (rr=w005+4, cs=(&w105); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #2907: (@5[5] += @159) */
+  for (rr=w005+5, cs=(&w159); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #2908: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #2909: (@5[6] += @118) */
+  for (rr=w005+6, cs=(&w118); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #2910: (@5[7] += @106) */
+  for (rr=w005+7, cs=(&w106); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #2911: @73 = @73' */
+  /* #2912: {@106, @118, @159, @105} = horzsplit(@73) */
+  w106 = w073[0];
+  w118 = w073[1];
+  w159 = w073[2];
+  w105 = w073[3];
+  /* #2913: @105 = (-@105) */
+  w105 = (- w105 );
+  /* #2914: (@5[5] += @105) */
+  for (rr=w005+5, cs=(&w105); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #2915: (@5[4] += @159) */
+  for (rr=w005+4, cs=(&w159); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #2916: (@5[7] += @118) */
+  for (rr=w005+7, cs=(&w118); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #2917: (@5[6] += @106) */
+  for (rr=w005+6, cs=(&w106); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #2918: @72 = @72' */
+  /* #2919: {@106, @118, @159, @105} = horzsplit(@72) */
+  w106 = w072[0];
+  w118 = w072[1];
+  w159 = w072[2];
+  w105 = w072[3];
+  /* #2920: (@5[6] += @105) */
+  for (rr=w005+6, cs=(&w105); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #2921: @159 = (-@159) */
+  w159 = (- w159 );
+  /* #2922: (@5[7] += @159) */
+  for (rr=w005+7, cs=(&w159); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #2923: (@5[4] += @118) */
+  for (rr=w005+4, cs=(&w118); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #2924: (@5[5] += @106) */
+  for (rr=w005+5, cs=(&w106); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #2925: @14 = @14' */
+  /* #2926: {@106, @118, @159, @105} = horzsplit(@14) */
+  w106 = w014[0];
+  w118 = w014[1];
+  w159 = w014[2];
+  w105 = w014[3];
+  /* #2927: @105 = (-@105) */
+  w105 = (- w105 );
+  /* #2928: (@5[7] += @105) */
+  for (rr=w005+7, cs=(&w105); rr!=w005+8; rr+=1) *rr += *cs++;
+  /* #2929: @159 = (-@159) */
+  w159 = (- w159 );
+  /* #2930: (@5[6] += @159) */
+  for (rr=w005+6, cs=(&w159); rr!=w005+7; rr+=1) *rr += *cs++;
+  /* #2931: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #2932: (@5[5] += @118) */
+  for (rr=w005+5, cs=(&w118); rr!=w005+6; rr+=1) *rr += *cs++;
+  /* #2933: (@5[4] += @106) */
+  for (rr=w005+4, cs=(&w106); rr!=w005+5; rr+=1) *rr += *cs++;
+  /* #2934: @14 = mac(@21,@60,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w021+j, ct=w060+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2935: @60 = mac(@20,@66,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w020+j, ct=w066+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #2936: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #2937: {@106, @118, @159, @105} = vertsplit(@14) */
+  w106 = w014[0];
+  w118 = w014[1];
+  w159 = w014[2];
+  w105 = w014[3];
+  /* #2938: @105 = (-@105) */
+  w105 = (- w105 );
+  /* #2939: @14 = @13; (@14[3] += @105) */
+  casadi_copy(w013, 4, w014);
+  for (rr=w014+3, cs=(&w105); rr!=w014+4; rr+=1) *rr += *cs++;
+  /* #2940: @159 = (-@159) */
+  w159 = (- w159 );
+  /* #2941: (@14[2] += @159) */
+  for (rr=w014+2, cs=(&w159); rr!=w014+3; rr+=1) *rr += *cs++;
+  /* #2942: @118 = (-@118) */
+  w118 = (- w118 );
+  /* #2943: (@14[1] += @118) */
+  for (rr=w014+1, cs=(&w118); rr!=w014+2; rr+=1) *rr += *cs++;
+  /* #2944: (@14[0] += @106) */
+  for (rr=w014+0, cs=(&w106); rr!=w014+1; rr+=1) *rr += *cs++;
+  /* #2945: @106 = (@93*@102) */
+  w106  = (w093*w102);
+  /* #2946: @129 = (@52*@109) */
+  for (i=0, rr=w129, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w109);
+  /* #2947: @88 = @88' */
+  /* #2948: @126 = mac(@61,@88,@49) */
+  casadi_copy(w049, 9, w126);
+  for (i=0, rr=w126; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w061+j, ct=w088+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2949: @152 = mac(@137,@69,@49) */
+  casadi_copy(w049, 9, w152);
+  for (i=0, rr=w152; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w137+j, ct=w069+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #2950: @126 = (@126+@152) */
+  for (i=0, rr=w126, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2951: @152 = (@43*@126) */
+  for (i=0, rr=w152, cs=w126; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #2952: @129 = (@129+@152) */
+  for (i=0, rr=w129, cs=w152; i<9; ++i) (*rr++) += (*cs++);
+  /* #2953: @152 = (@129/@46) */
+  for (i=0, rr=w152, cr=w129; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2954: @132 = (@76*@114) */
+  for (i=0, rr=w132, cr=w076; i<9; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2955: @152 = (@152-@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2956: @152 = (-@152) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2957: @152 = (@32?@152:0) */
+  for (i=0, rr=w152, cs=w152; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2958: @132 = (@2*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #2959: @132 = (-@132) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2960: @132 = (@31?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #2961: @152 = (@152+@132) */
+  for (i=0, rr=w152, cs=w132; i<9; ++i) (*rr++) += (*cs++);
+  /* #2962: @132 = @152' */
+  for (i=0, rr=w132, cs=w152; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #2963: {@137, @88, @135} = horzsplit(@132) */
+  casadi_copy(w132, 3, w137);
+  casadi_copy(w132+3, 3, w088);
+  casadi_copy(w132+6, 3, w135);
+  /* #2964: @88 = @88' */
+  /* #2965: {@118, NULL, @159} = horzsplit(@88) */
+  w118 = w088[0];
+  w159 = w088[2];
+  /* #2966: @151 = (@151+@118) */
+  w151 += w118;
+  /* #2967: @137 = @137' */
+  /* #2968: {NULL, @118, @105} = horzsplit(@137) */
+  w118 = w137[1];
+  w105 = w137[2];
+  /* #2969: @151 = (@151-@118) */
+  w151 -= w118;
+  /* #2970: @137 = mac(@78,@128,@35) */
+  casadi_copy(w035, 3, w137);
+  for (i=0, rr=w137; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w078+j, ct=w128+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2971: @132 = (@50*@126) */
+  for (i=0, rr=w132, cs=w126; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #2972: @152 = (@52*@119) */
+  for (i=0, rr=w152, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w119);
+  /* #2973: @132 = (@132-@152) */
+  for (i=0, rr=w132, cs=w152; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2974: @132 = (@32?@132:0) */
+  for (i=0, rr=w132, cs=w132; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2975: @88 = mac(@132,@38,@35) */
+  casadi_copy(w035, 3, w088);
+  for (i=0, rr=w088; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w132+j, ct=w038+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #2976: @137 = (@137+@88) */
+  for (i=0, rr=w137, cs=w088; i<3; ++i) (*rr++) += (*cs++);
+  /* #2977: @88 = mac(@39,@132,@80) */
+  casadi_copy(w080, 3, w088);
+  for (i=0, rr=w088; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w039+j, ct=w132+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #2978: @133 = mac(@154,@78,@80) */
+  casadi_copy(w080, 3, w133);
+  for (i=0, rr=w133; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w154+j, ct=w078+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #2979: @88 = (@88+@133) */
+  for (i=0, rr=w088, cs=w133; i<3; ++i) (*rr++) += (*cs++);
+  /* #2980: @88 = @88' */
+  /* #2981: @137 = (@137+@88) */
+  for (i=0, rr=w137, cs=w088; i<3; ++i) (*rr++) += (*cs++);
+  /* #2982: @88 = (@137/@46) */
+  for (i=0, rr=w088, cr=w137; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2983: @133 = (@82*@114) */
+  for (i=0, rr=w133, cr=w082; i<3; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2984: @88 = (@88-@133) */
+  for (i=0, rr=w088, cs=w133; i<3; ++i) (*rr++) -= (*cs++);
+  /* #2985: @118 = dot(@84, @137) */
+  w118 = casadi_dot(3, w084, w137);
+  /* #2986: @128 = (@128/@46) */
+  for (i=0, rr=w128; i<3; ++i) (*rr++) /= w046;
+  /* #2987: @137 = (@122*@114) */
+  for (i=0, rr=w137, cr=w122; i<3; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2988: @128 = (@128-@137) */
+  for (i=0, rr=w128, cs=w137; i<3; ++i) (*rr++) -= (*cs++);
+  /* #2989: @128 = (-@128) */
+  for (i=0, rr=w128, cs=w128; i<3; ++i) *rr++ = (- *cs++ );
+  /* #2990: @150 = dot(@128, @79) */
+  w150 = casadi_dot(3, w128, w079);
+  /* #2991: @118 = (@118+@150) */
+  w118 += w150;
+  /* #2992: @129 = (-@129) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2993: @129 = (@32?@129:0) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #2994: @150 = dot(@85, @129) */
+  w150 = casadi_dot(9, w085, w129);
+  /* #2995: @129 = (@131/@46) */
+  for (i=0, rr=w129, cr=w131; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #2996: @132 = (@134*@114) */
+  for (i=0, rr=w132, cr=w134; i<9; ++i) (*rr++)  = ((*cr++)*w114);
+  /* #2997: @129 = (@129-@132) */
+  for (i=0, rr=w129, cs=w132; i<9; ++i) (*rr++) -= (*cs++);
+  /* #2998: @129 = (-@129) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) *rr++ = (- *cs++ );
+  /* #2999: @160 = dot(@129, @75) */
+  w160 = casadi_dot(9, w129, w075);
+  /* #3000: @150 = (@150+@160) */
+  w150 += w160;
+  /* #3001: @118 = (@118+@150) */
+  w118 += w150;
+  /* #3002: @129 = (-@126) */
+  for (i=0, rr=w129, cs=w126; i<9; ++i) *rr++ = (- *cs++ );
+  /* #3003: @129 = (@32?@129:0) */
+  for (i=0, rr=w129, cs=w129; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #3004: @150 = dot(@42, @129) */
+  w150 = casadi_dot(9, w042, w129);
+  /* #3005: @160 = dot(@131, @86) */
+  w160 = casadi_dot(9, w131, w086);
+  /* #3006: @150 = (@150+@160) */
+  w150 += w160;
+  /* #3007: @119 = (@119/@48) */
+  w119 /= w048;
+  /* #3008: @160 = (@143*@156) */
+  w160  = (w143*w156);
+  /* #3009: @119 = (@119-@160) */
+  w119 -= w160;
+  /* #3010: @119 = (@59*@119) */
+  w119  = (w059*w119);
+  /* #3011: @126 = (@32?@126:0) */
+  for (i=0, rr=w126, cs=w126; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #3012: @160 = dot(@51, @126) */
+  w160 = casadi_dot(9, w051, w126);
+  /* #3013: @157 = dot(@130, @87) */
+  w157 = casadi_dot(9, w130, w087);
+  /* #3014: @160 = (@160+@157) */
+  w160 += w157;
+  /* #3015: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #3016: @128 = project(@126) */
+  casadi_sparsify(w126, w128, casadi_s1, 0);
+  /* #3017: (@160[0, 0, 0] += @128) */
+  for (cii=casadi_s0, rr=(&w160), cs=w128; cii!=casadi_s0+3; ++cii, ++cs) rr[*cii] += *cs;
+  /* #3018: @157 = (@45*@160) */
+  w157  = (w045*w160);
+  /* #3019: @119 = (@119+@157) */
+  w119 += w157;
+  /* #3020: @119 = (@44*@119) */
+  w119  = (w044*w119);
+  /* #3021: @157 = (@89*@144) */
+  w157  = (w089*w144);
+  /* #3022: @119 = (@119-@157) */
+  w119 -= w157;
+  /* #3023: @150 = (@150-@119) */
+  w150 -= w119;
+  /* #3024: @160 = (@160/@48) */
+  w160 /= w048;
+  /* #3025: @119 = (@116*@156) */
+  w119  = (w116*w156);
+  /* #3026: @160 = (@160-@119) */
+  w160 -= w119;
+  /* #3027: @119 = (@44*@160) */
+  w119  = (w044*w160);
+  /* #3028: @144 = (@90*@144) */
+  w144  = (w090*w144);
+  /* #3029: @119 = (@119-@144) */
+  w119 -= w144;
+  /* #3030: @150 = (@150+@119) */
+  w150 += w119;
+  /* #3031: @156 = (@91*@156) */
+  w156  = (w091*w156);
+  /* #3032: @109 = (@90*@109) */
+  w109  = (w090*w109);
+  /* #3033: @160 = (@43*@160) */
+  w160  = (w043*w160);
+  /* #3034: @109 = (@109+@160) */
+  w109 += w160;
+  /* #3035: @109 = (@47*@109) */
+  w109  = (w047*w109);
+  /* #3036: @156 = (@156+@109) */
+  w156 += w109;
+  /* #3037: @150 = (@150-@156) */
+  w150 -= w156;
+  /* #3038: @150 = (@2*@150) */
+  w150  = (w002*w150);
+  /* #3039: @118 = (@118+@150) */
+  w118 += w150;
+  /* #3040: @118 = (@118/@30) */
+  w118 /= w030;
+  /* #3041: @114 = (@142*@114) */
+  w114  = (w142*w114);
+  /* #3042: @118 = (@118-@114) */
+  w118 -= w114;
+  /* #3043: @128 = (@36*@118) */
+  for (i=0, rr=w128, cr=w036; i<3; ++i) (*rr++)  = ((*cr++)*w118);
+  /* #3044: @127 = (@58*@127) */
+  for (i=0, rr=w127, cs=w127; i<3; ++i) (*rr++)  = (w058*(*cs++));
+  /* #3045: @128 = (@128+@127) */
+  for (i=0, rr=w128, cs=w127; i<3; ++i) (*rr++) += (*cs++);
+  /* #3046: @88 = (@88+@128) */
+  for (i=0, rr=w088, cs=w128; i<3; ++i) (*rr++) += (*cs++);
+  /* #3047: {@118, @114, @150} = vertsplit(@88) */
+  w118 = w088[0];
+  w114 = w088[1];
+  w150 = w088[2];
+  /* #3048: @151 = (@151+@150) */
+  w151 += w150;
+  /* #3049: @150 = (@151/@12) */
+  w150  = (w151/w012);
+  /* #3050: @156 = (@117*@104) */
+  w156  = (w117*w104);
+  /* #3051: @150 = (@150-@156) */
+  w150 -= w156;
+  /* #3052: @156 = (@7*@150) */
+  w156  = (w007*w150);
+  /* #3053: @106 = (@106+@156) */
+  w106 += w156;
+  /* #3054: (@14[3] += @106) */
+  for (rr=w014+3, cs=(&w106); rr!=w014+4; rr+=1) *rr += *cs++;
+  /* #3055: @106 = (@92*@102) */
+  w106  = (w092*w102);
+  /* #3056: @135 = @135' */
+  /* #3057: {@156, @109, NULL} = horzsplit(@135) */
+  w156 = w135[0];
+  w109 = w135[1];
+  /* #3058: @146 = (@146-@156) */
+  w146 -= w156;
+  /* #3059: @146 = (@146+@105) */
+  w146 += w105;
+  /* #3060: @146 = (@146+@114) */
+  w146 += w114;
+  /* #3061: @114 = (@146/@12) */
+  w114  = (w146/w012);
+  /* #3062: @105 = (@141*@104) */
+  w105  = (w141*w104);
+  /* #3063: @114 = (@114-@105) */
+  w114 -= w105;
+  /* #3064: @105 = (@7*@114) */
+  w105  = (w007*w114);
+  /* #3065: @106 = (@106+@105) */
+  w106 += w105;
+  /* #3066: (@14[2] += @106) */
+  for (rr=w014+2, cs=(&w106); rr!=w014+3; rr+=1) *rr += *cs++;
+  /* #3067: @102 = (@55*@102) */
+  w102  = (w055*w102);
+  /* #3068: @115 = (@115+@109) */
+  w115 += w109;
+  /* #3069: @115 = (@115-@159) */
+  w115 -= w159;
+  /* #3070: @115 = (@115+@118) */
+  w115 += w118;
+  /* #3071: @118 = (@115/@12) */
+  w118  = (w115/w012);
+  /* #3072: @159 = (@140*@104) */
+  w159  = (w140*w104);
+  /* #3073: @118 = (@118-@159) */
+  w118 -= w159;
+  /* #3074: @159 = (@7*@118) */
+  w159  = (w007*w118);
+  /* #3075: @102 = (@102+@159) */
+  w102 += w159;
+  /* #3076: (@14[1] += @102) */
+  for (rr=w014+1, cs=(&w102); rr!=w014+2; rr+=1) *rr += *cs++;
+  /* #3077: @102 = (@104/@53) */
+  w102  = (w104/w053);
+  /* #3078: @159 = (@138*@104) */
+  w159  = (w138*w104);
+  /* #3079: @109 = (@9*@107) */
+  w109  = (w009*w107);
+  /* #3080: @159 = (@159+@109) */
+  w159 += w109;
+  /* #3081: @109 = (@145*@159) */
+  w109  = (w145*w159);
+  /* #3082: @102 = (@102-@109) */
+  w102 -= w109;
+  /* #3083: @102 = (@56*@102) */
+  w102  = (w056*w102);
+  /* #3084: @139 = (@93*@139) */
+  w139  = (w093*w139);
+  /* #3085: @150 = (@28*@150) */
+  w150  = (w028*w150);
+  /* #3086: @139 = (@139+@150) */
+  w139 += w150;
+  /* #3087: @139 = (@2*@139) */
+  w139  = (w002*w139);
+  /* #3088: @108 = (@92*@108) */
+  w108  = (w092*w108);
+  /* #3089: @114 = (@26*@114) */
+  w114  = (w026*w114);
+  /* #3090: @108 = (@108+@114) */
+  w108 += w114;
+  /* #3091: @108 = (@2*@108) */
+  w108  = (w002*w108);
+  /* #3092: @139 = (@139+@108) */
+  w139 += w108;
+  /* #3093: @111 = (@55*@111) */
+  w111  = (w055*w111);
+  /* #3094: @118 = (@8*@118) */
+  w118  = (w008*w118);
+  /* #3095: @111 = (@111+@118) */
+  w111 += w118;
+  /* #3096: @111 = (@2*@111) */
+  w111  = (w002*w111);
+  /* #3097: @139 = (@139+@111) */
+  w139 += w111;
+  /* #3098: @139 = (2.*@139) */
+  w139 = (2.* w139 );
+  /* #3099: @111 = (@95*@139) */
+  w111  = (w095*w139);
+  /* #3100: @102 = (@102+@111) */
+  w102 += w111;
+  /* #3101: @102 = (-@102) */
+  w102 = (- w102 );
+  /* #3102: (@14[0] += @102) */
+  for (rr=w014+0, cs=(&w102); rr!=w014+1; rr+=1) *rr += *cs++;
+  /* #3103: @155 = (@155/@12) */
+  w155 /= w012;
+  /* #3104: @102 = (@103*@104) */
+  w102  = (w103*w104);
+  /* #3105: @155 = (@155-@102) */
+  w155 -= w102;
+  /* #3106: @155 = (@0*@155) */
+  w155  = (w000*w155);
+  /* #3107: @151 = (@29*@151) */
+  w151  = (w029*w151);
+  /* #3108: @155 = (@155+@151) */
+  w155 += w151;
+  /* #3109: @155 = (-@155) */
+  w155 = (- w155 );
+  /* #3110: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #3111: @151 = (@136*@104) */
+  w151  = (w136*w104);
+  /* #3112: @97 = (@97-@151) */
+  w097 -= w151;
+  /* #3113: @97 = (@57*@97) */
+  w097  = (w057*w097);
+  /* #3114: @146 = (@27*@146) */
+  w146  = (w027*w146);
+  /* #3115: @97 = (@97+@146) */
+  w097 += w146;
+  /* #3116: @155 = (@155-@97) */
+  w155 -= w097;
+  /* #3117: @99 = (@99/@12) */
+  w099 /= w012;
+  /* #3118: @97 = (@100*@104) */
+  w097  = (w100*w104);
+  /* #3119: @99 = (@99-@97) */
+  w099 -= w097;
+  /* #3120: @99 = (@54*@99) */
+  w099  = (w054*w099);
+  /* #3121: @115 = (@25*@115) */
+  w115  = (w025*w115);
+  /* #3122: @99 = (@99+@115) */
+  w099 += w115;
+  /* #3123: @155 = (@155-@99) */
+  w155 -= w099;
+  /* #3124: @107 = (@107/@53) */
+  w107 /= w053;
+  /* #3125: @159 = (@101*@159) */
+  w159  = (w101*w159);
+  /* #3126: @107 = (@107-@159) */
+  w107 -= w159;
+  /* #3127: @107 = (@56*@107) */
+  w107  = (w056*w107);
+  /* #3128: @139 = (@96*@139) */
+  w139  = (w096*w139);
+  /* #3129: @107 = (@107+@139) */
+  w107 += w139;
+  /* #3130: @155 = (@155+@107) */
+  w155 += w107;
+  /* #3131: @155 = (@155/@12) */
+  w155 /= w012;
+  /* #3132: @104 = (@110*@104) */
+  w104  = (w110*w104);
+  /* #3133: @155 = (@155-@104) */
+  w155 -= w104;
+  /* #3134: @135 = (@3*@155) */
+  for (i=0, rr=w135, cr=w003; i<3; ++i) (*rr++)  = ((*cr++)*w155);
+  /* #3135: @81 = (@94*@81) */
+  for (i=0, rr=w081, cs=w081; i<3; ++i) (*rr++)  = (w094*(*cs++));
+  /* #3136: @135 = (@135+@81) */
+  for (i=0, rr=w135, cs=w081; i<3; ++i) (*rr++) += (*cs++);
+  /* #3137: (@14[1:4] += @135) */
+  for (rr=w014+1, cs=w135; rr!=w014+4; rr+=1) *rr += *cs++;
+  /* #3138: @60 = (@11?@14:0) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #3139: @14 = (-@14) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) *rr++ = (- *cs++ );
+  /* #3140: @14 = (@6?@14:0) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #3141: @60 = (@60+@14) */
+  for (i=0, rr=w060, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #3142: (@5[:4] += @60) */
+  for (rr=w005+0, cs=w060; rr!=w005+4; rr+=1) *rr += *cs++;
+  /* #3143: @34 = mac(@23,@5,@4) */
+  casadi_copy(w004, 8, w034);
+  for (i=0, rr=w034; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w023+j, ct=w005+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  /* #3144: @98 = @33; (@98[:8] += @34) */
+  casadi_copy(w033, 14, w098);
+  for (rr=w098+0, cs=w034; rr!=w098+8; rr+=1) *rr += *cs++;
+  /* #3145: {@155, @104, @107, @139, @159, @99, @115, @97, @146, @151, @102, @111, @118, @108} = vertsplit(@98) */
+  w155 = w098[0];
+  w104 = w098[1];
+  w107 = w098[2];
+  w139 = w098[3];
+  w159 = w098[4];
+  w099 = w098[5];
+  w115 = w098[6];
+  w097 = w098[7];
+  w146 = w098[8];
+  w151 = w098[9];
+  w102 = w098[10];
+  w111 = w098[11];
+  w118 = w098[12];
+  w108 = w098[13];
+  /* #3146: @98 = vertcat(@113, @113, @113, @113, @155, @104, @107, @139, @159, @99, @115, @97, @146, @151, @102, @111, @118, @108) */
+  rr=w098;
+  *rr++ = w155;
+  *rr++ = w104;
+  *rr++ = w107;
+  *rr++ = w139;
+  *rr++ = w159;
+  *rr++ = w099;
+  *rr++ = w115;
+  *rr++ = w097;
+  *rr++ = w146;
+  *rr++ = w151;
+  *rr++ = w102;
+  *rr++ = w111;
+  *rr++ = w118;
+  *rr++ = w108;
+  /* #3147: @34 = @98[:8] */
+  for (rr=w034, cs=w098+0; cs!=w098+8; cs+=1) *rr++ = *cs;
+  /* #3148: (@112[64:72] = @34) */
+  for (rr=w112+64, cs=w034; rr!=w112+72; rr+=1) *rr = *cs++;
+  /* #3149: (@112[22:86:8] = @34) */
+  for (rr=w112+22, cs=w034; rr!=w112+86; rr+=8) *rr = *cs++;
+  /* #3150: @155 = ones(18x1,1nz) */
+  w155 = 1.;
+  /* #3151: {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, @104, NULL, NULL, NULL, NULL, NULL, NULL} = vertsplit(@155) */
+  w104 = w155;
+  /* #3152: @104 = sparsity_cast(@104) */
+  /* #3153: @34 = mac(@24,@104,@4) */
+  casadi_copy(w004, 8, w034);
+  casadi_mtimes(w024, casadi_s7, (&w104), casadi_s26, w034, casadi_s5, w, 0);
+  /* #3154: @60 = @34[:4] */
+  for (rr=w060, cs=w034+0; cs!=w034+4; cs+=1) *rr++ = *cs;
+  /* #3155: @14 = (-@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) *rr++ = (- *cs++ );
+  /* #3156: @14 = (@6?@14:0) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #3157: @60 = (@11?@60:0) */
+  for (i=0, rr=w060, cs=w060; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #3158: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #3159: @104 = @14[0] */
+  for (rr=(&w104), cs=w014+0; cs!=w014+1; cs+=1) *rr++ = *cs;
+  /* #3160: @155 = @14[1] */
+  for (rr=(&w155), cs=w014+1; cs!=w014+2; cs+=1) *rr++ = *cs;
+  /* #3161: @107 = (-@155) */
+  w107 = (- w155 );
+  /* #3162: @139 = @14[2] */
+  for (rr=(&w139), cs=w014+2; cs!=w014+3; cs+=1) *rr++ = *cs;
+  /* #3163: @159 = (-@139) */
+  w159 = (- w139 );
+  /* #3164: @99 = @14[3] */
+  for (rr=(&w099), cs=w014+3; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #3165: @115 = (-@99) */
+  w115 = (- w099 );
+  /* #3166: @60 = vertcat(@104, @107, @159, @115) */
+  rr=w060;
+  *rr++ = w104;
+  *rr++ = w107;
+  *rr++ = w159;
+  *rr++ = w115;
+  /* #3167: @72 = @60' */
+  casadi_copy(w060, 4, w072);
+  /* #3168: @20 = mac(@66,@72,@16) */
+  casadi_copy(w016, 16, w020);
+  for (i=0, rr=w020; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w066+j, ct=w072+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #3169: @135 = @14[1:4] */
+  for (rr=w135, cs=w014+1; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #3170: @107 = dot(@3, @135) */
+  w107 = casadi_dot(3, w003, w135);
+  /* #3171: @107 = (@107/@12) */
+  w107 /= w012;
+  /* #3172: @159 = (@96*@107) */
+  w159  = (w096*w107);
+  /* #3173: @115 = (@95*@104) */
+  w115  = (w095*w104);
+  /* #3174: @159 = (@159-@115) */
+  w159 -= w115;
+  /* #3175: @159 = (2.*@159) */
+  w159 = (2.* w159 );
+  /* #3176: @159 = (@2*@159) */
+  w159  = (w002*w159);
+  /* #3177: @115 = (@8*@159) */
+  w115  = (w008*w159);
+  /* #3178: @97 = (@7*@155) */
+  w097  = (w007*w155);
+  /* #3179: @115 = (@115+@97) */
+  w115 += w097;
+  /* #3180: @115 = (@115/@12) */
+  w115 /= w012;
+  /* #3181: @97 = (@25*@107) */
+  w097  = (w025*w107);
+  /* #3182: @115 = (@115-@97) */
+  w115 -= w097;
+  /* #3183: @97 = (@26*@159) */
+  w097  = (w026*w159);
+  /* #3184: @146 = (@7*@139) */
+  w146  = (w007*w139);
+  /* #3185: @97 = (@97+@146) */
+  w097 += w146;
+  /* #3186: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #3187: @146 = (@27*@107) */
+  w146  = (w027*w107);
+  /* #3188: @97 = (@97-@146) */
+  w097 -= w146;
+  /* #3189: @146 = (@28*@159) */
+  w146  = (w028*w159);
+  /* #3190: @151 = (@7*@99) */
+  w151  = (w007*w099);
+  /* #3191: @146 = (@146+@151) */
+  w146 += w151;
+  /* #3192: @146 = (@146/@12) */
+  w146 /= w012;
+  /* #3193: @151 = (@29*@107) */
+  w151  = (w029*w107);
+  /* #3194: @146 = (@146-@151) */
+  w146 -= w151;
+  /* #3195: @14 = mac(@17,@60,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w060+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #3196: @151 = @34[4] */
+  for (rr=(&w151), cs=w034+4; cs!=w034+5; cs+=1) *rr++ = *cs;
+  /* #3197: @102 = @34[5] */
+  for (rr=(&w102), cs=w034+5; cs!=w034+6; cs+=1) *rr++ = *cs;
+  /* #3198: @111 = (-@102) */
+  w111 = (- w102 );
+  /* #3199: @118 = @34[6] */
+  for (rr=(&w118), cs=w034+6; cs!=w034+7; cs+=1) *rr++ = *cs;
+  /* #3200: @108 = (-@118) */
+  w108 = (- w118 );
+  /* #3201: @114 = @34[7] */
+  for (rr=(&w114), cs=w034+7; cs!=w034+8; cs+=1) *rr++ = *cs;
+  /* #3202: @150 = (-@114) */
+  w150 = (- w114 );
+  /* #3203: @60 = horzcat(@151, @111, @108, @150) */
+  rr=w060;
+  *rr++ = w151;
+  *rr++ = w111;
+  *rr++ = w108;
+  *rr++ = w150;
+  /* #3204: @60 = @60' */
+  /* #3205: @72 = horzcat(@102, @151, @150, @118) */
+  rr=w072;
+  *rr++ = w102;
+  *rr++ = w151;
+  *rr++ = w150;
+  *rr++ = w118;
+  /* #3206: @72 = @72' */
+  /* #3207: @73 = horzcat(@118, @114, @151, @111) */
+  rr=w073;
+  *rr++ = w118;
+  *rr++ = w114;
+  *rr++ = w151;
+  *rr++ = w111;
+  /* #3208: @73 = @73' */
+  /* #3209: @74 = horzcat(@114, @108, @102, @151) */
+  rr=w074;
+  *rr++ = w114;
+  *rr++ = w108;
+  *rr++ = w102;
+  *rr++ = w151;
+  /* #3210: @74 = @74' */
+  /* #3211: @17 = horzcat(@60, @72, @73, @74) */
+  rr=w017;
+  for (i=0, cs=w060; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w072; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w073; i<4; ++i) *rr++ = *cs++;
+  for (i=0, cs=w074; i<4; ++i) *rr++ = *cs++;
+  /* #3212: @71 = @17' */
+  for (i=0, rr=w071, cs=w017; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #3213: @60 = mac(@71,@10,@13) */
+  casadi_copy(w013, 4, w060);
+  for (i=0, rr=w060; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w071+j, ct=w010+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #3214: @14 = (@14+@60) */
+  for (i=0, rr=w014, cs=w060; i<4; ++i) (*rr++) += (*cs++);
+  /* #3215: @14 = (2.*@14) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #3216: @114 = @14[1] */
+  for (rr=(&w114), cs=w014+1; cs!=w014+2; cs+=1) *rr++ = *cs;
+  /* #3217: @108 = @14[2] */
+  for (rr=(&w108), cs=w014+2; cs!=w014+3; cs+=1) *rr++ = *cs;
+  /* #3218: @102 = @14[3] */
+  for (rr=(&w102), cs=w014+3; cs!=w014+4; cs+=1) *rr++ = *cs;
+  /* #3219: @81 = vertcat(@114, @108, @102) */
+  rr=w081;
+  *rr++ = w114;
+  *rr++ = w108;
+  *rr++ = w102;
+  /* #3220: @88 = mac(@37,@81,@35) */
+  casadi_copy(w035, 3, w088);
+  for (i=0, rr=w088; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w081+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #3221: @114 = (-@146) */
+  w114 = (- w146 );
+  /* #3222: @123 = horzcat(@113, @114, @97) */
+  rr=w123;
+  *rr++ = w114;
+  *rr++ = w097;
+  /* #3223: @123 = @123' */
+  /* #3224: @114 = (-@115) */
+  w114 = (- w115 );
+  /* #3225: @124 = horzcat(@146, @113, @114) */
+  rr=w124;
+  *rr++ = w146;
+  *rr++ = w114;
+  /* #3226: @124 = @124' */
+  /* #3227: @114 = (-@97) */
+  w114 = (- w097 );
+  /* #3228: @125 = horzcat(@114, @115, @113) */
+  rr=w125;
+  *rr++ = w114;
+  *rr++ = w115;
+  /* #3229: @125 = @125' */
+  /* #3230: @65 = horzcat(@123, @124, @125) */
+  rr=w065;
+  for (i=0, cs=w123; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w124; i<2; ++i) *rr++ = *cs++;
+  for (i=0, cs=w125; i<2; ++i) *rr++ = *cs++;
+  /* #3231: @63 = @65' */
+  casadi_trans(w065,casadi_s8, w063, casadi_s8, iw);
+  /* #3232: @65 = (@2*@63) */
+  for (i=0, rr=w065, cs=w063; i<6; ++i) (*rr++)  = (w002*(*cs++));
+  /* #3233: @65 = (-@65) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) *rr++ = (- *cs++ );
+  /* #3234: @65 = (@31?@65:0) */
+  for (i=0, rr=w065, cs=w065; i<6; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #3235: @37 = dense(@65) */
+  casadi_densify(w065, casadi_s8, w037, 0);
+  /* #3236: @128 = vertcat(@115, @97, @146) */
+  rr=w128;
+  *rr++ = w115;
+  *rr++ = w097;
+  *rr++ = w146;
+  /* #3237: @114 = dot(@36, @128) */
+  w114 = casadi_dot(3, w036, w128);
+  /* #3238: @114 = (@114/@30) */
+  w114 /= w030;
+  /* #3239: @108 = (@2*@114) */
+  w108  = (w002*w114);
+  /* #3240: @102 = (@44*@108) */
+  w102  = (w044*w108);
+  /* #3241: @151 = (@47*@108) */
+  w151  = (w047*w108);
+  /* #3242: @118 = (@43*@151) */
+  w118  = (w043*w151);
+  /* #3243: @118 = (@102-@118) */
+  w118  = (w102-w118);
+  /* #3244: @118 = (@118/@48) */
+  w118 /= w048;
+  /* #3245: @111 = (@45*@102) */
+  w111  = (w045*w102);
+  /* #3246: @118 = (@118-@111) */
+  w118 -= w111;
+  /* #3247: @127 = @118[0, 0, 0] */
+  for (cii=casadi_s0, rr=w127, cs=(&w118); cii!=casadi_s0+3; ++cii) *rr++ = cs[*cii];
+  /* #3248: @126 = dense(@127) */
+  casadi_densify(w127, casadi_s1, w126, 0);
+  /* #3249: @130 = (@42*@108) */
+  for (i=0, rr=w130, cr=w042; i<9; ++i) (*rr++)  = ((*cr++)*w108);
+  /* #3250: @63 = (@63/@46) */
+  for (i=0, rr=w063; i<6; ++i) (*rr++) /= w046;
+  /* #3251: @131 = dense(@63) */
+  casadi_densify(w063, casadi_s8, w131, 0);
+  /* #3252: @77 = (@77*@114) */
+  for (i=0, rr=w077; i<9; ++i) (*rr++) *= w114;
+  /* #3253: @131 = (@131-@77) */
+  for (i=0, rr=w131, cs=w077; i<9; ++i) (*rr++) -= (*cs++);
+  /* #3254: @77 = (@43*@131) */
+  for (i=0, rr=w077, cs=w131; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #3255: @130 = (@130+@77) */
+  for (i=0, rr=w130, cs=w077; i<9; ++i) (*rr++) += (*cs++);
+  /* #3256: @126 = (@126-@130) */
+  for (i=0, rr=w126, cs=w130; i<9; ++i) (*rr++) -= (*cs++);
+  /* #3257: @127 = (@128/@46) */
+  for (i=0, rr=w127, cr=w128; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #3258: @83 = (@83*@114) */
+  for (i=0, rr=w083; i<3; ++i) (*rr++) *= w114;
+  /* #3259: @127 = (@127-@83) */
+  for (i=0, rr=w127, cs=w083; i<3; ++i) (*rr++) -= (*cs++);
+  /* #3260: @83 = @127' */
+  casadi_copy(w127, 3, w083);
+  /* #3261: @130 = mac(@38,@83,@49) */
+  casadi_copy(w049, 9, w130);
+  for (i=0, rr=w130; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w038+j, ct=w083+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #3262: @77 = mac(@127,@39,@49) */
+  casadi_copy(w049, 9, w077);
+  for (i=0, rr=w077; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w127+j, ct=w039+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #3263: @130 = (@130+@77) */
+  for (i=0, rr=w130, cs=w077; i<9; ++i) (*rr++) += (*cs++);
+  /* #3264: @77 = (@50*@130) */
+  for (i=0, rr=w077, cs=w130; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #3265: @129 = (@51*@118) */
+  for (i=0, rr=w129, cr=w051; i<9; ++i) (*rr++)  = ((*cr++)*w118);
+  /* #3266: @77 = (@77-@129) */
+  for (i=0, rr=w077, cs=w129; i<9; ++i) (*rr++) -= (*cs++);
+  /* #3267: @126 = (@126+@77) */
+  for (i=0, rr=w126, cs=w077; i<9; ++i) (*rr++) += (*cs++);
+  /* #3268: @126 = (@32?@126:0) */
+  for (i=0, rr=w126, cs=w126; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #3269: @37 = (@37+@126) */
+  for (i=0, rr=w037, cs=w126; i<9; ++i) (*rr++) += (*cs++);
+  /* #3270: @137 = mac(@37,@40,@35) */
+  casadi_copy(w035, 3, w137);
+  for (i=0, rr=w137; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w037+j, ct=w040+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #3271: @88 = (@88+@137) */
+  for (i=0, rr=w088, cs=w137; i<3; ++i) (*rr++) += (*cs++);
+  /* #3272: @63 = vertcat(@115, @97, @146, @88) */
+  rr=w063;
+  *rr++ = w115;
+  *rr++ = w097;
+  *rr++ = w146;
+  for (i=0, cs=w088; i<3; ++i) *rr++ = *cs++;
+  /* #3273: @63 = @63' */
+  /* #3274: @65 = mac(@63,@64,@1) */
+  casadi_copy(w001, 6, w065);
+  for (i=0, rr=w065; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=wr064+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #3275: @65 = @65' */
+  /* #3276: @1 = mac(@63,@68,@1) */
+  for (i=0, rr=w001; i<6; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w063+j, ct=w068+i*6; k<6; ++k) *rr += cs[k*1]**ct++;
+  /* #3277: @1 = @1' */
+  /* #3278: @65 = (@65+@1) */
+  for (i=0, rr=w065, cs=w001; i<6; ++i) (*rr++) += (*cs++);
+  /* #3279: {@111, @150, @109, @88} = vertsplit(@65) */
+  w111 = w065[0];
+  w150 = w065[1];
+  w109 = w065[2];
+  casadi_copy(w065+3, 3, w088);
+  /* #3280: @137 = mac(@41,@88,@35) */
+  casadi_copy(w035, 3, w137);
+  for (i=0, rr=w137; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w088+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #3281: @41 = @37' */
+  for (i=0, rr=w041, cs=w037; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #3282: @40 = mac(@41,@61,@35) */
+  casadi_copy(w035, 3, w040);
+  for (i=0, rr=w040; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w041+j, ct=w061+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #3283: @137 = (@137+@40) */
+  for (i=0, rr=w137, cs=w040; i<3; ++i) (*rr++) += (*cs++);
+  /* #3284: {@106, @105, @156} = vertsplit(@137) */
+  w106 = w137[0];
+  w105 = w137[1];
+  w156 = w137[2];
+  /* #3285: @14 = @13; (@14[3] += @156) */
+  casadi_copy(w013, 4, w014);
+  for (rr=w014+3, cs=(&w156); rr!=w014+4; rr+=1) *rr += *cs++;
+  /* #3286: (@14[2] += @105) */
+  for (rr=w014+2, cs=(&w105); rr!=w014+3; rr+=1) *rr += *cs++;
+  /* #3287: (@14[1] += @106) */
+  for (rr=w014+1, cs=(&w106); rr!=w014+2; rr+=1) *rr += *cs++;
+  /* #3288: @14 = (2.*@14) */
+  for (i=0, rr=w014, cs=w014; i<4; ++i) *rr++ = (2.* *cs++ );
+  /* #3289: @16 = mac(@14,@15,@16) */
+  for (i=0, rr=w016; i<4; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w014+j, ct=w015+i*1; k<1; ++k) *rr += cs[k*4]**ct++;
+  /* #3290: @20 = (@20+@16) */
+  for (i=0, rr=w020, cs=w016; i<16; ++i) (*rr++) += (*cs++);
+  /* #3291: @16 = @20' */
+  for (i=0, rr=w016, cs=w020; i<4; ++i) for (j=0; j<4; ++j) rr[i+j*4] = *cs++;
+  /* #3292: {@15, @60, @10, @72} = horzsplit(@16) */
+  casadi_copy(w016, 4, w015);
+  casadi_copy(w016+4, 4, w060);
+  casadi_copy(w016+8, 4, w010);
+  casadi_copy(w016+12, 4, w072);
+  /* #3293: @72 = @72' */
+  /* #3294: {@106, @105, @156, @160} = horzsplit(@72) */
+  w106 = w072[0];
+  w105 = w072[1];
+  w156 = w072[2];
+  w160 = w072[3];
+  /* #3295: @34 = @4; (@34[4] += @160) */
+  casadi_copy(w004, 8, w034);
+  for (rr=w034+4, cs=(&w160); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #3296: (@34[5] += @156) */
+  for (rr=w034+5, cs=(&w156); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #3297: @105 = (-@105) */
+  w105 = (- w105 );
+  /* #3298: (@34[6] += @105) */
+  for (rr=w034+6, cs=(&w105); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #3299: (@34[7] += @106) */
+  for (rr=w034+7, cs=(&w106); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #3300: @10 = @10' */
+  /* #3301: {@106, @105, @156, @160} = horzsplit(@10) */
+  w106 = w010[0];
+  w105 = w010[1];
+  w156 = w010[2];
+  w160 = w010[3];
+  /* #3302: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #3303: (@34[5] += @160) */
+  for (rr=w034+5, cs=(&w160); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #3304: (@34[4] += @156) */
+  for (rr=w034+4, cs=(&w156); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #3305: (@34[7] += @105) */
+  for (rr=w034+7, cs=(&w105); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #3306: (@34[6] += @106) */
+  for (rr=w034+6, cs=(&w106); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #3307: @60 = @60' */
+  /* #3308: {@106, @105, @156, @160} = horzsplit(@60) */
+  w106 = w060[0];
+  w105 = w060[1];
+  w156 = w060[2];
+  w160 = w060[3];
+  /* #3309: (@34[6] += @160) */
+  for (rr=w034+6, cs=(&w160); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #3310: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #3311: (@34[7] += @156) */
+  for (rr=w034+7, cs=(&w156); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #3312: (@34[4] += @105) */
+  for (rr=w034+4, cs=(&w105); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #3313: (@34[5] += @106) */
+  for (rr=w034+5, cs=(&w106); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #3314: @15 = @15' */
+  /* #3315: {@106, @105, @156, @160} = horzsplit(@15) */
+  w106 = w015[0];
+  w105 = w015[1];
+  w156 = w015[2];
+  w160 = w015[3];
+  /* #3316: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #3317: (@34[7] += @160) */
+  for (rr=w034+7, cs=(&w160); rr!=w034+8; rr+=1) *rr += *cs++;
+  /* #3318: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #3319: (@34[6] += @156) */
+  for (rr=w034+6, cs=(&w156); rr!=w034+7; rr+=1) *rr += *cs++;
+  /* #3320: @105 = (-@105) */
+  w105 = (- w105 );
+  /* #3321: (@34[5] += @105) */
+  for (rr=w034+5, cs=(&w105); rr!=w034+6; rr+=1) *rr += *cs++;
+  /* #3322: (@34[4] += @106) */
+  for (rr=w034+4, cs=(&w106); rr!=w034+5; rr+=1) *rr += *cs++;
+  /* #3323: @15 = mac(@21,@14,@13) */
+  casadi_copy(w013, 4, w015);
+  for (i=0, rr=w015; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w021+j, ct=w014+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #3324: @14 = mac(@17,@66,@13) */
+  casadi_copy(w013, 4, w014);
+  for (i=0, rr=w014; i<1; ++i) for (j=0; j<4; ++j, ++rr) for (k=0, cs=w017+j, ct=w066+i*4; k<4; ++k) *rr += cs[k*4]**ct++;
+  /* #3325: @15 = (@15+@14) */
+  for (i=0, rr=w015, cs=w014; i<4; ++i) (*rr++) += (*cs++);
+  /* #3326: {@106, @105, @156, @160} = vertsplit(@15) */
+  w106 = w015[0];
+  w105 = w015[1];
+  w156 = w015[2];
+  w160 = w015[3];
+  /* #3327: @160 = (-@160) */
+  w160 = (- w160 );
+  /* #3328: (@13[3] += @160) */
+  for (rr=w013+3, cs=(&w160); rr!=w013+4; rr+=1) *rr += *cs++;
+  /* #3329: @156 = (-@156) */
+  w156 = (- w156 );
+  /* #3330: (@13[2] += @156) */
+  for (rr=w013+2, cs=(&w156); rr!=w013+3; rr+=1) *rr += *cs++;
+  /* #3331: @105 = (-@105) */
+  w105 = (- w105 );
+  /* #3332: (@13[1] += @105) */
+  for (rr=w013+1, cs=(&w105); rr!=w013+2; rr+=1) *rr += *cs++;
+  /* #3333: (@13[0] += @106) */
+  for (rr=w013+0, cs=(&w106); rr!=w013+1; rr+=1) *rr += *cs++;
+  /* #3334: @106 = (@93*@159) */
+  w106  = (w093*w159);
+  /* #3335: @41 = (@52*@108) */
+  for (i=0, rr=w041, cr=w052; i<9; ++i) (*rr++)  = ((*cr++)*w108);
+  /* #3336: @81 = @81' */
+  /* #3337: @37 = mac(@61,@81,@49) */
+  casadi_copy(w049, 9, w037);
+  for (i=0, rr=w037; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w061+j, ct=w081+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #3338: @49 = mac(@88,@69,@49) */
+  for (i=0, rr=w049; i<3; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w088+j, ct=w069+i*1; k<1; ++k) *rr += cs[k*3]**ct++;
+  /* #3339: @37 = (@37+@49) */
+  for (i=0, rr=w037, cs=w049; i<9; ++i) (*rr++) += (*cs++);
+  /* #3340: @49 = (@43*@37) */
+  for (i=0, rr=w049, cs=w037; i<9; ++i) (*rr++)  = (w043*(*cs++));
+  /* #3341: @41 = (@41+@49) */
+  for (i=0, rr=w041, cs=w049; i<9; ++i) (*rr++) += (*cs++);
+  /* #3342: @49 = (@41/@46) */
+  for (i=0, rr=w049, cr=w041; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #3343: @76 = (@76*@114) */
+  for (i=0, rr=w076; i<9; ++i) (*rr++) *= w114;
+  /* #3344: @49 = (@49-@76) */
+  for (i=0, rr=w049, cs=w076; i<9; ++i) (*rr++) -= (*cs++);
+  /* #3345: @49 = (-@49) */
+  for (i=0, rr=w049, cs=w049; i<9; ++i) *rr++ = (- *cs++ );
+  /* #3346: @49 = (@32?@49:0) */
+  for (i=0, rr=w049, cs=w049; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #3347: @76 = (@2*@37) */
+  for (i=0, rr=w076, cs=w037; i<9; ++i) (*rr++)  = (w002*(*cs++));
+  /* #3348: @76 = (-@76) */
+  for (i=0, rr=w076, cs=w076; i<9; ++i) *rr++ = (- *cs++ );
+  /* #3349: @76 = (@31?@76:0) */
+  for (i=0, rr=w076, cs=w076; i<9; ++i) (*rr++)  = (w031?cs[i]:0);
+  /* #3350: @49 = (@49+@76) */
+  for (i=0, rr=w049, cs=w076; i<9; ++i) (*rr++) += (*cs++);
+  /* #3351: @76 = @49' */
+  for (i=0, rr=w076, cs=w049; i<3; ++i) for (j=0; j<3; ++j) rr[i+j*3] = *cs++;
+  /* #3352: {@88, @69, @61} = horzsplit(@76) */
+  casadi_copy(w076, 3, w088);
+  casadi_copy(w076+3, 3, w069);
+  casadi_copy(w076+6, 3, w061);
+  /* #3353: @69 = @69' */
+  /* #3354: {@31, NULL, @105} = horzsplit(@69) */
+  w031 = w069[0];
+  w105 = w069[2];
+  /* #3355: @109 = (@109+@31) */
+  w109 += w031;
+  /* #3356: @88 = @88' */
+  /* #3357: {NULL, @31, @156} = horzsplit(@88) */
+  w031 = w088[1];
+  w156 = w088[2];
+  /* #3358: @109 = (@109-@31) */
+  w109 -= w031;
+  /* #3359: @88 = mac(@78,@127,@35) */
+  casadi_copy(w035, 3, w088);
+  for (i=0, rr=w088; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w078+j, ct=w127+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #3360: @76 = (@50*@37) */
+  for (i=0, rr=w076, cs=w037; i<9; ++i) (*rr++)  = (w050*(*cs++));
+  /* #3361: @52 = (@52*@118) */
+  for (i=0, rr=w052; i<9; ++i) (*rr++) *= w118;
+  /* #3362: @76 = (@76-@52) */
+  for (i=0, rr=w076, cs=w052; i<9; ++i) (*rr++) -= (*cs++);
+  /* #3363: @76 = (@32?@76:0) */
+  for (i=0, rr=w076, cs=w076; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #3364: @35 = mac(@76,@38,@35) */
+  for (i=0, rr=w035; i<1; ++i) for (j=0; j<3; ++j, ++rr) for (k=0, cs=w076+j, ct=w038+i*3; k<3; ++k) *rr += cs[k*3]**ct++;
+  /* #3365: @88 = (@88+@35) */
+  for (i=0, rr=w088, cs=w035; i<3; ++i) (*rr++) += (*cs++);
+  /* #3366: @35 = mac(@39,@76,@80) */
+  casadi_copy(w080, 3, w035);
+  for (i=0, rr=w035; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w039+j, ct=w076+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #3367: @80 = mac(@83,@78,@80) */
+  for (i=0, rr=w080; i<3; ++i) for (j=0; j<1; ++j, ++rr) for (k=0, cs=w083+j, ct=w078+i*3; k<3; ++k) *rr += cs[k*1]**ct++;
+  /* #3368: @35 = (@35+@80) */
+  for (i=0, rr=w035, cs=w080; i<3; ++i) (*rr++) += (*cs++);
+  /* #3369: @35 = @35' */
+  /* #3370: @88 = (@88+@35) */
+  for (i=0, rr=w088, cs=w035; i<3; ++i) (*rr++) += (*cs++);
+  /* #3371: @35 = (@88/@46) */
+  for (i=0, rr=w035, cr=w088; i<3; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #3372: @82 = (@82*@114) */
+  for (i=0, rr=w082; i<3; ++i) (*rr++) *= w114;
+  /* #3373: @35 = (@35-@82) */
+  for (i=0, rr=w035, cs=w082; i<3; ++i) (*rr++) -= (*cs++);
+  /* #3374: @50 = dot(@84, @88) */
+  w050 = casadi_dot(3, w084, w088);
+  /* #3375: @127 = (@127/@46) */
+  for (i=0, rr=w127; i<3; ++i) (*rr++) /= w046;
+  /* #3376: @122 = (@122*@114) */
+  for (i=0, rr=w122; i<3; ++i) (*rr++) *= w114;
+  /* #3377: @127 = (@127-@122) */
+  for (i=0, rr=w127, cs=w122; i<3; ++i) (*rr++) -= (*cs++);
+  /* #3378: @127 = (-@127) */
+  for (i=0, rr=w127, cs=w127; i<3; ++i) *rr++ = (- *cs++ );
+  /* #3379: @31 = dot(@127, @79) */
+  w031 = casadi_dot(3, w127, w079);
+  /* #3380: @50 = (@50+@31) */
+  w050 += w031;
+  /* #3381: @41 = (-@41) */
+  for (i=0, rr=w041, cs=w041; i<9; ++i) *rr++ = (- *cs++ );
+  /* #3382: @41 = (@32?@41:0) */
+  for (i=0, rr=w041, cs=w041; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #3383: @31 = dot(@85, @41) */
+  w031 = casadi_dot(9, w085, w041);
+  /* #3384: @85 = (@131/@46) */
+  for (i=0, rr=w085, cr=w131; i<9; ++i) (*rr++)  = ((*cr++)/w046);
+  /* #3385: @134 = (@134*@114) */
+  for (i=0, rr=w134; i<9; ++i) (*rr++) *= w114;
+  /* #3386: @85 = (@85-@134) */
+  for (i=0, rr=w085, cs=w134; i<9; ++i) (*rr++) -= (*cs++);
+  /* #3387: @85 = (-@85) */
+  for (i=0, rr=w085, cs=w085; i<9; ++i) *rr++ = (- *cs++ );
+  /* #3388: @46 = dot(@85, @75) */
+  w046 = casadi_dot(9, w085, w075);
+  /* #3389: @31 = (@31+@46) */
+  w031 += w046;
+  /* #3390: @50 = (@50+@31) */
+  w050 += w031;
+  /* #3391: @85 = (-@37) */
+  for (i=0, rr=w085, cs=w037; i<9; ++i) *rr++ = (- *cs++ );
+  /* #3392: @85 = (@32?@85:0) */
+  for (i=0, rr=w085, cs=w085; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #3393: @31 = dot(@42, @85) */
+  w031 = casadi_dot(9, w042, w085);
+  /* #3394: @46 = dot(@131, @86) */
+  w046 = casadi_dot(9, w131, w086);
+  /* #3395: @31 = (@31+@46) */
+  w031 += w046;
+  /* #3396: @118 = (@118/@48) */
+  w118 /= w048;
+  /* #3397: @143 = (@143*@102) */
+  w143 *= w102;
+  /* #3398: @118 = (@118-@143) */
+  w118 -= w143;
+  /* #3399: @59 = (@59*@118) */
+  w059 *= w118;
+  /* #3400: @37 = (@32?@37:0) */
+  for (i=0, rr=w037, cs=w037; i<9; ++i) (*rr++)  = (w032?cs[i]:0);
+  /* #3401: @32 = dot(@51, @37) */
+  w032 = casadi_dot(9, w051, w037);
+  /* #3402: @118 = dot(@130, @87) */
+  w118 = casadi_dot(9, w130, w087);
+  /* #3403: @32 = (@32+@118) */
+  w032 += w118;
+  /* #3404: @32 = (-@32) */
+  w032 = (- w032 );
+  /* #3405: @127 = project(@37) */
+  casadi_sparsify(w037, w127, casadi_s1, 0);
+  /* #3406: (@32[0, 0, 0] += @127) */
+  for (cii=casadi_s0, rr=(&w032), cs=w127; cii!=casadi_s0+3; ++cii, ++cs) rr[*cii] += *cs;
+  /* #3407: @45 = (@45*@32) */
+  w045 *= w032;
+  /* #3408: @59 = (@59+@45) */
+  w059 += w045;
+  /* #3409: @59 = (@44*@59) */
+  w059  = (w044*w059);
+  /* #3410: @89 = (@89*@151) */
+  w089 *= w151;
+  /* #3411: @59 = (@59-@89) */
+  w059 -= w089;
+  /* #3412: @31 = (@31-@59) */
+  w031 -= w059;
+  /* #3413: @32 = (@32/@48) */
+  w032 /= w048;
+  /* #3414: @116 = (@116*@102) */
+  w116 *= w102;
+  /* #3415: @32 = (@32-@116) */
+  w032 -= w116;
+  /* #3416: @44 = (@44*@32) */
+  w044 *= w032;
+  /* #3417: @151 = (@90*@151) */
+  w151  = (w090*w151);
+  /* #3418: @44 = (@44-@151) */
+  w044 -= w151;
+  /* #3419: @31 = (@31+@44) */
+  w031 += w044;
+  /* #3420: @91 = (@91*@102) */
+  w091 *= w102;
+  /* #3421: @90 = (@90*@108) */
+  w090 *= w108;
+  /* #3422: @43 = (@43*@32) */
+  w043 *= w032;
+  /* #3423: @90 = (@90+@43) */
+  w090 += w043;
+  /* #3424: @47 = (@47*@90) */
+  w047 *= w090;
+  /* #3425: @91 = (@91+@47) */
+  w091 += w047;
+  /* #3426: @31 = (@31-@91) */
+  w031 -= w091;
+  /* #3427: @31 = (@2*@31) */
+  w031  = (w002*w031);
+  /* #3428: @50 = (@50+@31) */
+  w050 += w031;
+  /* #3429: @50 = (@50/@30) */
+  w050 /= w030;
+  /* #3430: @142 = (@142*@114) */
+  w142 *= w114;
+  /* #3431: @50 = (@50-@142) */
+  w050 -= w142;
+  /* #3432: @36 = (@36*@50) */
+  for (i=0, rr=w036; i<3; ++i) (*rr++) *= w050;
+  /* #3433: @128 = (@58*@128) */
+  for (i=0, rr=w128, cs=w128; i<3; ++i) (*rr++)  = (w058*(*cs++));
+  /* #3434: @36 = (@36+@128) */
+  for (i=0, rr=w036, cs=w128; i<3; ++i) (*rr++) += (*cs++);
+  /* #3435: @35 = (@35+@36) */
+  for (i=0, rr=w035, cs=w036; i<3; ++i) (*rr++) += (*cs++);
+  /* #3436: {@58, @50, @142} = vertsplit(@35) */
+  w058 = w035[0];
+  w050 = w035[1];
+  w142 = w035[2];
+  /* #3437: @109 = (@109+@142) */
+  w109 += w142;
+  /* #3438: @142 = (@109/@12) */
+  w142  = (w109/w012);
+  /* #3439: @117 = (@117*@107) */
+  w117 *= w107;
+  /* #3440: @142 = (@142-@117) */
+  w142 -= w117;
+  /* #3441: @117 = (@7*@142) */
+  w117  = (w007*w142);
+  /* #3442: @106 = (@106+@117) */
+  w106 += w117;
+  /* #3443: (@13[3] += @106) */
+  for (rr=w013+3, cs=(&w106); rr!=w013+4; rr+=1) *rr += *cs++;
+  /* #3444: @106 = (@92*@159) */
+  w106  = (w092*w159);
+  /* #3445: @61 = @61' */
+  /* #3446: {@117, @114, NULL} = horzsplit(@61) */
+  w117 = w061[0];
+  w114 = w061[1];
+  /* #3447: @150 = (@150-@117) */
+  w150 -= w117;
+  /* #3448: @150 = (@150+@156) */
+  w150 += w156;
+  /* #3449: @150 = (@150+@50) */
+  w150 += w050;
+  /* #3450: @50 = (@150/@12) */
+  w050  = (w150/w012);
+  /* #3451: @141 = (@141*@107) */
+  w141 *= w107;
+  /* #3452: @50 = (@50-@141) */
+  w050 -= w141;
+  /* #3453: @141 = (@7*@50) */
+  w141  = (w007*w050);
+  /* #3454: @106 = (@106+@141) */
+  w106 += w141;
+  /* #3455: (@13[2] += @106) */
+  for (rr=w013+2, cs=(&w106); rr!=w013+3; rr+=1) *rr += *cs++;
+  /* #3456: @159 = (@55*@159) */
+  w159  = (w055*w159);
+  /* #3457: @111 = (@111+@114) */
+  w111 += w114;
+  /* #3458: @111 = (@111-@105) */
+  w111 -= w105;
+  /* #3459: @111 = (@111+@58) */
+  w111 += w058;
+  /* #3460: @58 = (@111/@12) */
+  w058  = (w111/w012);
+  /* #3461: @140 = (@140*@107) */
+  w140 *= w107;
+  /* #3462: @58 = (@58-@140) */
+  w058 -= w140;
+  /* #3463: @7 = (@7*@58) */
+  w007 *= w058;
+  /* #3464: @159 = (@159+@7) */
+  w159 += w007;
+  /* #3465: (@13[1] += @159) */
+  for (rr=w013+1, cs=(&w159); rr!=w013+2; rr+=1) *rr += *cs++;
+  /* #3466: @159 = (@107/@53) */
+  w159  = (w107/w053);
+  /* #3467: @138 = (@138*@107) */
+  w138 *= w107;
+  /* #3468: @9 = (@9*@104) */
+  w009 *= w104;
+  /* #3469: @138 = (@138+@9) */
+  w138 += w009;
+  /* #3470: @145 = (@145*@138) */
+  w145 *= w138;
+  /* #3471: @159 = (@159-@145) */
+  w159 -= w145;
+  /* #3472: @159 = (@56*@159) */
+  w159  = (w056*w159);
+  /* #3473: @93 = (@93*@99) */
+  w093 *= w099;
+  /* #3474: @28 = (@28*@142) */
+  w028 *= w142;
+  /* #3475: @93 = (@93+@28) */
+  w093 += w028;
+  /* #3476: @93 = (@2*@93) */
+  w093  = (w002*w093);
+  /* #3477: @92 = (@92*@139) */
+  w092 *= w139;
+  /* #3478: @26 = (@26*@50) */
+  w026 *= w050;
+  /* #3479: @92 = (@92+@26) */
+  w092 += w026;
+  /* #3480: @92 = (@2*@92) */
+  w092  = (w002*w092);
+  /* #3481: @93 = (@93+@92) */
+  w093 += w092;
+  /* #3482: @55 = (@55*@155) */
+  w055 *= w155;
+  /* #3483: @8 = (@8*@58) */
+  w008 *= w058;
+  /* #3484: @55 = (@55+@8) */
+  w055 += w008;
+  /* #3485: @2 = (@2*@55) */
+  w002 *= w055;
+  /* #3486: @93 = (@93+@2) */
+  w093 += w002;
+  /* #3487: @93 = (2.*@93) */
+  w093 = (2.* w093 );
+  /* #3488: @95 = (@95*@93) */
+  w095 *= w093;
+  /* #3489: @159 = (@159+@95) */
+  w159 += w095;
+  /* #3490: @159 = (-@159) */
+  w159 = (- w159 );
+  /* #3491: (@13[0] += @159) */
+  for (rr=w013+0, cs=(&w159); rr!=w013+1; rr+=1) *rr += *cs++;
+  /* #3492: @146 = (@146/@12) */
+  w146 /= w012;
+  /* #3493: @103 = (@103*@107) */
+  w103 *= w107;
+  /* #3494: @146 = (@146-@103) */
+  w146 -= w103;
+  /* #3495: @0 = (@0*@146) */
+  w000 *= w146;
+  /* #3496: @29 = (@29*@109) */
+  w029 *= w109;
+  /* #3497: @0 = (@0+@29) */
+  w000 += w029;
+  /* #3498: @0 = (-@0) */
+  w000 = (- w000 );
+  /* #3499: @97 = (@97/@12) */
+  w097 /= w012;
+  /* #3500: @136 = (@136*@107) */
+  w136 *= w107;
+  /* #3501: @97 = (@97-@136) */
+  w097 -= w136;
+  /* #3502: @57 = (@57*@97) */
+  w057 *= w097;
+  /* #3503: @27 = (@27*@150) */
+  w027 *= w150;
+  /* #3504: @57 = (@57+@27) */
+  w057 += w027;
+  /* #3505: @0 = (@0-@57) */
+  w000 -= w057;
+  /* #3506: @115 = (@115/@12) */
+  w115 /= w012;
+  /* #3507: @100 = (@100*@107) */
+  w100 *= w107;
+  /* #3508: @115 = (@115-@100) */
+  w115 -= w100;
+  /* #3509: @54 = (@54*@115) */
+  w054 *= w115;
+  /* #3510: @25 = (@25*@111) */
+  w025 *= w111;
+  /* #3511: @54 = (@54+@25) */
+  w054 += w025;
+  /* #3512: @0 = (@0-@54) */
+  w000 -= w054;
+  /* #3513: @104 = (@104/@53) */
+  w104 /= w053;
+  /* #3514: @101 = (@101*@138) */
+  w101 *= w138;
+  /* #3515: @104 = (@104-@101) */
+  w104 -= w101;
+  /* #3516: @56 = (@56*@104) */
+  w056 *= w104;
+  /* #3517: @96 = (@96*@93) */
+  w096 *= w093;
+  /* #3518: @56 = (@56+@96) */
+  w056 += w096;
+  /* #3519: @0 = (@0+@56) */
+  w000 += w056;
+  /* #3520: @0 = (@0/@12) */
+  w000 /= w012;
+  /* #3521: @110 = (@110*@107) */
+  w110 *= w107;
+  /* #3522: @0 = (@0-@110) */
+  w000 -= w110;
+  /* #3523: @3 = (@3*@0) */
+  for (i=0, rr=w003; i<3; ++i) (*rr++) *= w000;
+  /* #3524: @135 = (@94*@135) */
+  for (i=0, rr=w135, cs=w135; i<3; ++i) (*rr++)  = (w094*(*cs++));
+  /* #3525: @3 = (@3+@135) */
+  for (i=0, rr=w003, cs=w135; i<3; ++i) (*rr++) += (*cs++);
+  /* #3526: (@13[1:4] += @3) */
+  for (rr=w013+1, cs=w003; rr!=w013+4; rr+=1) *rr += *cs++;
+  /* #3527: @15 = (@11?@13:0) */
+  for (i=0, rr=w015, cs=w013; i<4; ++i) (*rr++)  = (w011?cs[i]:0);
+  /* #3528: @13 = (-@13) */
+  for (i=0, rr=w013, cs=w013; i<4; ++i) *rr++ = (- *cs++ );
+  /* #3529: @13 = (@6?@13:0) */
+  for (i=0, rr=w013, cs=w013; i<4; ++i) (*rr++)  = (w006?cs[i]:0);
+  /* #3530: @15 = (@15+@13) */
+  for (i=0, rr=w015, cs=w013; i<4; ++i) (*rr++) += (*cs++);
+  /* #3531: (@34[:4] += @15) */
+  for (rr=w034+0, cs=w015; rr!=w034+4; rr+=1) *rr += *cs++;
+  /* #3532: @4 = mac(@23,@34,@4) */
+  for (i=0, rr=w004; i<1; ++i) for (j=0; j<8; ++j, ++rr) for (k=0, cs=w023+j, ct=w034+i*8; k<8; ++k) *rr += cs[k*8]**ct++;
+  /* #3533: (@33[:8] += @4) */
+  for (rr=w033+0, cs=w004; rr!=w033+8; rr+=1) *rr += *cs++;
+  /* #3534: {@6, @11, @94, @0, @110, @107, @12, @56, @96, @93, @104, @101, @138, @53} = vertsplit(@33) */
+  w006 = w033[0];
+  w011 = w033[1];
+  w094 = w033[2];
+  w000 = w033[3];
+  w110 = w033[4];
+  w107 = w033[5];
+  w012 = w033[6];
+  w056 = w033[7];
+  w096 = w033[8];
+  w093 = w033[9];
+  w104 = w033[10];
+  w101 = w033[11];
+  w138 = w033[12];
+  w053 = w033[13];
+  /* #3535: @33 = vertcat(@113, @113, @113, @113, @6, @11, @94, @0, @110, @107, @12, @56, @96, @93, @104, @101, @138, @53) */
+  rr=w033;
+  *rr++ = w006;
+  *rr++ = w011;
+  *rr++ = w094;
+  *rr++ = w000;
+  *rr++ = w110;
+  *rr++ = w107;
+  *rr++ = w012;
+  *rr++ = w056;
+  *rr++ = w096;
+  *rr++ = w093;
+  *rr++ = w104;
+  *rr++ = w101;
+  *rr++ = w138;
+  *rr++ = w053;
+  /* #3536: @4 = @33[:8] */
+  for (rr=w004, cs=w033+0; cs!=w033+8; cs+=1) *rr++ = *cs;
+  /* #3537: (@112[72:80] = @4) */
+  for (rr=w112+72, cs=w004; rr!=w112+80; rr+=1) *rr = *cs++;
+  /* #3538: (@112[23:87:8] = @4) */
+  for (rr=w112+23, cs=w004; rr!=w112+87; rr+=8) *rr = *cs++;
+  /* #3539: @162 = @112' */
+  casadi_trans(w112,casadi_s27, w162, casadi_s27, iw);
+  /* #3540: output[2][0] = @162 */
+  casadi_copy(w162, 80, res[2]);
   return 0;
 }
 
@@ -5409,21 +8537,21 @@ CASADI_SYMBOL_EXPORT const char* DQ_Drone_cost_ext_cost_0_fun_jac_hess_name_out(
 
 CASADI_SYMBOL_EXPORT const casadi_int* DQ_Drone_cost_ext_cost_0_fun_jac_hess_sparsity_in(casadi_int i) {
   switch (i) {
-    case 0: return casadi_s25;
-    case 1: return casadi_s26;
-    case 2: return casadi_s27;
-    case 3: return casadi_s28;
+    case 0: return casadi_s28;
+    case 1: return casadi_s29;
+    case 2: return casadi_s30;
+    case 3: return casadi_s31;
     default: return 0;
   }
 }
 
 CASADI_SYMBOL_EXPORT const casadi_int* DQ_Drone_cost_ext_cost_0_fun_jac_hess_sparsity_out(casadi_int i) {
   switch (i) {
-    case 0: return casadi_s29;
-    case 1: return casadi_s28;
-    case 2: return casadi_s24;
-    case 3: return casadi_s30;
-    case 4: return casadi_s31;
+    case 0: return casadi_s32;
+    case 1: return casadi_s31;
+    case 2: return casadi_s27;
+    case 3: return casadi_s33;
+    case 4: return casadi_s34;
     default: return 0;
   }
 }
@@ -5432,7 +8560,7 @@ CASADI_SYMBOL_EXPORT int DQ_Drone_cost_ext_cost_0_fun_jac_hess_work(casadi_int *
   if (sz_arg) *sz_arg = 22;
   if (sz_res) *sz_res = 23;
   if (sz_iw) *sz_iw = 19;
-  if (sz_w) *sz_w = 803;
+  if (sz_w) *sz_w = 1069;
   return 0;
 }
 
@@ -5440,7 +8568,7 @@ CASADI_SYMBOL_EXPORT int DQ_Drone_cost_ext_cost_0_fun_jac_hess_work_bytes(casadi
   if (sz_arg) *sz_arg = 22*sizeof(const casadi_real*);
   if (sz_res) *sz_res = 23*sizeof(casadi_real*);
   if (sz_iw) *sz_iw = 19*sizeof(casadi_int);
-  if (sz_w) *sz_w = 803*sizeof(casadi_real);
+  if (sz_w) *sz_w = 1069*sizeof(casadi_real);
   return 0;
 }
 
